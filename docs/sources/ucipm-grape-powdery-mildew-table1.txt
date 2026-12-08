@@ -1,0 +1,22 @@
+# UC IPM, "Models: Powdery Mildew of Grape", Model 2 of 2, Table 1 (snapshot)
+url: https://ipm.ucanr.edu/DISEASE/DATABASE/grapepowderymildew.html
+fetched: Sat, 05 Dec 2026 22:08:47 GMT (HTTP 200)
+page_sha256: 87fa70bc52fa4e54bc340dde850c7fbd1e18964af5acc8f47574dee113763773  (the page embeds a per-request cache timestamp, so this hash changes every fetch; the table text below does not)
+page_revised: March 17, 2020
+page_archived_notice: yes ("This section contains archived content made available for reference, research, or record keeping purposes. These materials are not actively maintained ...")
+citation: R. L. Snyder, La Vine, P. D., Sall, M. A., Wrysinski, J. E., and Schick, F. J. Grape Mildew Control in the Central Valley of California Using the Powdery Mildew Index. U. C. Cooperative Extension Leaflet 21342 (April, 1983).
+title: Table 1. Daily mildew indexes for various high and low daily temperatures.
+header: Daily low temperature | Daily high temperature --- F°
+# Cells exactly as printed (text between the page's <td> tags, whitespace collapsed). Rows: daily low (F); columns: daily high (F).
+low\high | 55-60 | 60-65 | 65-70 | 70-75 | 75-80 | 80-85 | 85-90 | 90-95 | 95-100 | 100-105 | 105-110
+40-45 | 0.083 | 0.083 | 0.083 | 0.083 | 0.083 | 0.077 | 0.067 | 0.067 | 0.056 | 0.05 0 | 0.043
+45-50 | 0.083 | 0.083 | 0.083 | 0.083 | 0.091 | 0.083 | 0.077 | 0.067 | 0.059 | 0.05 3 | 0.048
+50-55 | 0.083 | 0.083 | 0.083 | 0.083 | 0.100 | 0.091 | 0.083 | 0.077 | 0.063 | 0.05 9 | 0.053
+55-60 | 0.083 | 0.083 | 0.083 | 0.091 | 0.111 | 0.100 | 0.091 | 0.083 | 0.077 | 0.06 3 | 0.059
+60-65 | ---- | 0.083 | 0.083 | 0.111 | 0 .111 | 0.111 | 0.100 | 0.091 | 0.077 | 0.071 | 0.067
+65-70 | ---- | ---- | 0.100 | 0.143 | 0. 143 | 0.125 | 0.125 | 0.100 | 0.091 | 0.077 | 0.071
+70-75 | ---- | ---- | ---- | 0.143 | 0.1 67 | 0.143 | 0.125 | 0.111 | 0.091 | 0.077 | 0.067
+75-80 | ---- | ---- | ---- | ---- | 0.14 3 | 0.125 | 0.091 | 0.083 | 0.067 | 0.056 | *
+80-85 | ---- | ---- | ---- | ---- | ---- | 0.091 | 0.077 | 0.059 | * | * | *
+85-90 | ---- | ---- | ---- | ---- | ---- | ---- | 0.059 | 0.059 | * | * | *
+footnote: * Under high temperature conditions, he amount of sulfur applied per acre should be reduced to avoid excess leaf burn. If possible, sulfur should be applied in the evening after temperatures drop below 90° F to allow slow oxidation during the night, thus avoiding some leaf burn which occurs during the hotter daytime hours.

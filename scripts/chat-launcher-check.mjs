@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Browser check for the floating chat launcher (docs/SECURITY.md, "Floating
-// chat launcher"), run against a locally served web/index.html:
+// chat launcher"), run against a locally served archive/classic-ui/index.html:
 //
 //   (cd web && python3 -m http.server 8765 --bind 127.0.0.1)
 //   node scripts/chat-launcher-check.mjs --dashboard http://127.0.0.1:8765/ --out <dir> [--real-question] [--chrome <path>]
@@ -25,7 +25,7 @@ mkdirSync(OUT, { recursive: true });
 
 const OPERATOR = "health-operator@example.com";
 const CUSTOMER_B2 = "health-customer-b2@example.com";
-const OPERATOR_ONLY = ["irrig", "irrigblk", "labhours", "labcost", "cellart", "cellarh", "ferm", "tanks", "fruit"];
+const OPERATOR_ONLY = ["irrig", "irrigblk", "labcost", "cellart", "cellarh", "ferm", "tanks", "fruit"];
 
 const results = [];
 const check = (name, ok, detail = "") => { results.push({ name, ok: !!ok }); console.log(`${ok ? "pass" : "FAIL"}  ${name}${detail ? "  " + detail : ""}`); };
@@ -47,8 +47,8 @@ async function tokenHash(email) {
   return h;
 }
 
-async function open(page) {
-  await page.goto(DASHBOARD, { waitUntil: "domcontentloaded" });
+async function open(page, url = DASHBOARD) {
+  await page.goto(url, { waitUntil: "domcontentloaded" });
   await page.waitForFunction(() => typeof sb !== "undefined");
   // In-page chat mock. window.__chatMock: 'stream' (default) | 'real' (the
   // real function, e.g. for routed error responses or the one real question).
@@ -117,6 +117,123 @@ async function fixedWhileScrolling(page, name) {
   check(`${name}: launcher fully on screen, page not wider than the viewport`, a.x + a.w <= vp.w && a.y + a.h <= vp.h && vp.docW <= vp.w, JSON.stringify(vp));
 }
 
+// Labour responses a page received (customer labour hours, docs/SECURITY.md
+// "Customer labour hours"): url, status and the JSON body.
+function watchLabour(page) {
+  const log = [];
+  page.on("response", async (res) => {
+    if (!/\/rest\/v1\/(rpc\/)?labour/.test(res.url())) return;
+    log.push({ url: res.url(), status: res.status(), body: await res.text().catch(() => "") });
+  });
+  return log;
+}
+let labourLog = [];
+// Labour section geometry: labhours/labcost rects, their grid's width, page overflow.
+const labourLayout = (page) => page.evaluate(() => {
+  const r = (id) => { const e = document.querySelector(`#body-vineyard .panel[data-panel-id="${id}"]`); if (!e) return null; const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width }; };
+  const h = document.querySelector('#body-vineyard .panel[data-panel-id="labhours"]');
+  const g = h?.parentElement.getBoundingClientRect();
+  return { hours: r("labhours"), cost: r("labcost"), gridW: g?.width, docW: document.documentElement.scrollWidth, vw: innerWidth,
+    bodyOverflow: h ? h.querySelector(".p-body").scrollWidth > h.querySelector(".p-body").clientWidth + 1 : null };
+});
+async function labourShot(page, name) {
+  await page.evaluate(() => document.querySelector('#body-vineyard .panel[data-panel-id="labhours"]').scrollIntoView({ block: "start" }));
+  await sleep(400);
+  await shot(page, name);
+}
+const LABOUR_FIELDS = new Set(["vintage", "period_month", "job_category", "labor_hours", "piece_rate_tons"]);
+async function customerLabour(page, log, name) {
+  await tab(page, "vineyard");
+  await page.waitForFunction(() => { const b = document.querySelector('#body-vineyard .panel[data-panel-id="labhours"] .p-body');
+    return b && (b.querySelector(".lab-barlist") || b.querySelector(".empty")); }, null, { timeout: 30_000 });
+  await page.evaluate(() => document.querySelector('#body-vineyard .panel[data-panel-id="labhours"]').scrollIntoView());
+  await sleep(500);
+  const panel = await page.evaluate(() => { const p = document.querySelector('#body-vineyard .panel[data-panel-id="labhours"]');
+    return { bars: p.querySelectorAll(".lab-bar-row").length, text: p.innerText, html: p.innerHTML, cost: !!document.querySelector('[data-panel-id="labcost"]') }; });
+  check(`${name}: one Labour hours panel with bars, no cost panel`, panel.bars > 0 && !panel.cost, `${panel.bars} bars`);
+  const L = await labourLayout(page);
+  check(`${name}: Labour hours spans the full row, no horizontal overflow`, Math.abs(L.hours.w - L.gridW) < 2 && L.docW <= L.vw && !L.bodyOverflow, JSON.stringify(L));
+  await labourShot(page, `${name.replace(/\W+/g, "-")}-labour-section`);
+  check(`${name}: no per-ton note under the bars`, !/tons/i.test(panel.text));
+  check(`${name}: no dollar amount, rate or cost wording in the panel DOM`, !/\$|cost|rate|expense|invoice|fee/i.test(panel.html.replace(/class="[^"]*"/g, "")), panel.text.slice(0, 80));
+  const urls = log.map((r) => new URL(r.url).pathname);
+  check(`${name}: labour requests go to rpc/labour_hours only`, urls.length > 0 && urls.every((u) => u === "/rest/v1/rpc/labour_hours"), urls.join(","));
+  const fields = new Set(log.flatMap((r) => { try { return JSON.parse(r.body).flatMap((row) => Object.keys(row)); } catch { return ["(unparsed)"]; } }));
+  check(`${name}: labour payloads hold hours fields only`, log.every((r) => r.status === 200) && [...fields].every((f) => LABOUR_FIELDS.has(f)) && !log.some((r) => /cost|amount|usd|rate_per|expense|invoice|fee/i.test(r.body)), [...fields].join(","));
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await shot(page, `${name.replace(/\W+/g, "-")}-labour`);
+}
+
+// Customer Winery tab (docs/SECURITY.md, "Customer Winery tab: coming soon"):
+// rendered afresh, it shows one message and requests no winery data.
+const WINERY_DATA = /cellar_temp|cellar_rh|lot_analyses|vessels|harvest_receipts|innovint|wine_lab|lot_names|block_lots/;
+async function customerWinery(page, name) {
+  await tab(page, "vineyard");
+  await page.evaluate(() => resetTabViews());
+  const reqs = [];
+  const onReq = (r) => { if (/\/rest\/v1\//.test(r.url())) reqs.push(`${r.url()} ${r.postData() ?? ""}`); };
+  page.on("request", onReq);
+  await tab(page, "winery"); await sleep(3000);
+  page.off("request", onReq);
+  const w = await page.evaluate(() => { const b = document.querySelector("#body-winery");
+    return { text: b.innerText, panels: b.querySelectorAll(".panel").length, ids: b.querySelectorAll("[data-panel-id]").length,
+      filters: document.querySelector("#f-winery").children.length, docW: document.documentElement.scrollWidth, vw: innerWidth }; });
+  check(`${name}: Winery heading reads "Winery data coming soon"`, await page.evaluate(() => document.querySelector("#body-winery .winery-soon .ov-ttl")?.textContent === "Winery data coming soon"));
+  check(`${name}: Winery tab shows only the coming-soon message`, w.panels === 1 && w.ids === 0 && w.filters === 0 && /coming soon/i.test(w.text) && !/cellar temperature|humidity|vessel|lot /i.test(w.text), w.text.slice(0, 60));
+  check(`${name}: no winery data requested on the Winery tab`, !reqs.some((r) => WINERY_DATA.test(r)), `${reqs.length} REST requests: ${reqs.map((r) => new URL(r.split(" ")[0]).pathname).join(",")}`);
+  check(`${name}: no vineyard-year strip on the Winery tab`, await page.evaluate(() => !document.querySelector("#body-winery #vineyard-stage")));
+  check(`${name}: Winery placeholder fits the width`, w.docW <= w.vw, JSON.stringify({ docW: w.docW, vw: w.vw }));
+  await shot(page, `${name.replace(/\W+/g, "-")}-winery`);
+  await tab(page, "vineyard");
+}
+
+// Customers' vineyard-year strip (docs/vineyard-stage.md): first on the
+// Vineyard tab, one stage lit, fits the width, pulses only without reduced
+// motion. `expect` is the stage the page's own clock should give.
+const STAGE_DATES = [["2027-01-15", "Winter dormancy"], ["2027-04-10", "Budburst"], ["2027-05-12", "Shoot and leaf growth"],
+  ["2027-06-20", "Flowering and fruitset"], ["2027-08-20", "Veraison and berry ripening"], ["2027-10-05", "Harvest"]];
+async function customerStage(page, name, expect, { dates = false } = {}) {
+  await tab(page, "vineyard");
+  await page.waitForSelector("#vineyard-stage", { timeout: 30_000 });
+  const lit = () => page.evaluate(() => { const p = document.querySelector("#vineyard-stage");
+    return { on: [...p.querySelectorAll(".vs-st.on .vs-lbl")].map((e) => e.textContent), current: p.querySelector('[aria-current="step"] .vs-lbl')?.textContent,
+      sr: p.querySelector(".vs-now .sr-only")?.textContent, bold: getComputedStyle(p.querySelector(".vs-st.on .vs-lbl")).fontWeight }; });
+  const s = await lit();
+  check(`${name}: stage strip is the first panel on the Vineyard tab`, await page.evaluate(() => document.querySelector("#body-vineyard").firstElementChild?.id === "vineyard-stage"));
+  check(`${name}: exactly one stage lit, "${expect}", bold and announced`, s.on.length === 1 && s.on[0] === expect && s.current === expect && s.sr === `Current stage: ${expect}. ` && +s.bold >= 600, JSON.stringify(s));
+  // Against the device width: on a phone a too-wide header widens the layout
+  // viewport itself (innerWidth), which would hide an overflowing strip.
+  const g = await page.evaluate((devW) => { const p = document.querySelector("#vineyard-stage"), pr = p.getBoundingClientRect();
+    const lbls = [...p.querySelectorAll(".vs-lbl")].map((e) => e.getBoundingClientRect());
+    const dots = [...p.querySelectorAll(".vs-dot")].map((e) => e.getBoundingClientRect());
+    const hit = (a, b) => a.left < b.right - 1 && b.left < a.right - 1 && a.top < b.bottom - 1 && b.top < a.bottom - 1;
+    return { right: Math.round(pr.right), docW: document.documentElement.scrollWidth, devW, inside: lbls.every((r) => r.left >= pr.left && r.right <= pr.right && r.top >= pr.top && r.bottom <= pr.bottom),
+      overlap: lbls.some((a, i) => lbls.some((b, j) => i < j && hit(a, b))) || lbls.some((a) => dots.some((d) => hit(a, d))),
+      bigger: dots.filter((d) => d.width > 15).length,
+      text: p.innerText }; }, page.viewportSize().width);
+  check(`${name}: strip fits the ${g.devW}px screen; labels inside the panel, not overlapping`, g.right <= g.devW && g.inside && !g.overlap, JSON.stringify({ right: g.right, devW: g.devW, inside: g.inside, overlap: g.overlap }));
+  check(`${name}: whole page (header tabs included) no wider than the ${g.devW}px screen`, g.docW <= g.devW, JSON.stringify({ docW: g.docW, devW: g.devW }));
+  check(`${name}: only the current circle is enlarged; no dollar amounts, hours or numbers`, g.bigger === 1 && !/\$|\d|hour|cost/i.test(g.text), g.text.replace(/\n/g, " | ").slice(0, 120));
+  if (dates) {
+    // Mocked dates rendered through the same function the tab uses.
+    const got = await page.evaluate((ds) => ds.map(([d]) => { const p = vineyardStagePanel(new Date(`${d}T12:00:00-08:00`));
+      return [...p.querySelectorAll(".vs-st.on .vs-lbl")].map((e) => e.textContent).join("|"); }), STAGE_DATES);
+    check(`${name}: mocked dates light the right stage`, got.every((g, i) => g === STAGE_DATES[i][1]), JSON.stringify(got));
+  }
+  const anims = () => page.evaluate(() => document.querySelector("#vineyard-stage .vs-st.on .vs-dot").getAnimations().length);
+  await page.emulateMedia({ reducedMotion: "no-preference" }); await sleep(100);
+  const moving = await anims();
+  await page.emulateMedia({ reducedMotion: "reduce" }); await sleep(100);
+  const still = await anims();
+  check(`${name}: gentle pulse only without reduced motion`, moving > 0 && still === 0, JSON.stringify({ moving, still }));
+  // Clear of the sticky header (taller on phones), with the page around it.
+  await page.evaluate(() => { const r = document.querySelector("#vineyard-stage").getBoundingClientRect();
+    window.scrollBy(0, r.top - document.querySelector(".hdr").getBoundingClientRect().height - 16); });
+  await sleep(800);
+  await shot(page, `stage-${name.replace(/\W+/g, "-")}`);
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+}
+
 async function signOutMidAnswer(page) {
   await page.evaluate(() => newChat());
   if (!(await page.evaluate(() => cwOpen))) { await page.click("#cw-launch"); await settle(); }
@@ -126,6 +243,7 @@ async function signOutMidAnswer(page) {
   await page.evaluate(() => sb.auth.signOut());
   await page.waitForFunction(() => document.querySelector("#auth-view").classList.contains("on"));
   check("sign-out mid-answer clears chat state at once and closes the window", await page.evaluate(() => chatHistory.length === 0 && chatMsgs.length === 0 && chatBusy === null && !document.querySelector("#chatlog").textContent.trim() && !document.querySelector("#cw-win .cw-log").textContent.trim() && !document.querySelector("#cw-win").classList.contains("open") && document.querySelector("#cw-win").inert));
+  labourLog.length = 0; // the operator's labour responses before this point are not the customer's
   await signIn(page, CUSTOMER_B2);
   await sleep(4000); // longer than the rest of the mocked stream
   const inherit = await page.evaluate(() => ({ history: chatHistory.length, nonGreeting: chatMsgs.filter((m) => !m.greeting).length,
@@ -164,12 +282,27 @@ try {
   await guardChat(ctx);
   const page = await ctx.newPage();
   page.on("pageerror", (e) => console.log("pageerror:", e.message));
+  labourLog = watchLabour(page);
   await open(page);
   check("window DOM not built before first open", await page.evaluate(() => !document.querySelector("#cw-win")));
   await signIn(page, OPERATOR);
+  await page.waitForFunction(() => document.querySelector('[data-panel-id="labcost"] .tbl-scroll'), null, { timeout: 30_000 });
+  const opLabour = labourLog.map((r) => new URL(r.url).pathname);
+  check("operator: labour hours and cost panels both shown, from the cost views as before",
+    await page.evaluate(() => document.querySelectorAll('[data-panel-id="labhours"] .lab-bar-row').length > 0 && /\$/.test(document.querySelector('[data-panel-id="labcost"]').innerText))
+      && opLabour.includes("/rest/v1/labour_actuals_by_category") && !opLabour.includes("/rest/v1/rpc/labour_hours"), opLabour.join(","));
+  const opL = await labourLayout(page);
+  check("operator: labour hours and cost panels share a row, half width each", opL.hours && opL.cost && Math.abs(opL.hours.y - opL.cost.y) < 2
+    && opL.cost.x > opL.hours.x && opL.hours.w < opL.gridW * 0.6 && opL.cost.w < opL.gridW * 0.6, JSON.stringify(opL));
+  await labourShot(page, "operator-desktop-labour-section");
+  check("operator: no vineyard-year strip; Vineyard tab opens on the block map as before", await page.evaluate(() =>
+    !document.querySelector("#vineyard-stage") && document.querySelector("#body-vineyard").firstElementChild?.classList.contains("hero")));
+  await page.evaluate(() => window.scrollTo(0, 0));
   await shot(page, "01-desktop-vineyard-launcher");
   await fixedWhileScrolling(page, "vineyard");
   await tab(page, "winery"); await sleep(3000);
+  check("operator: Winery tab unchanged (cellar overview and winery panels, no placeholder)", await page.evaluate(() =>
+    !!document.querySelector("#ovg-winery") && document.querySelectorAll("#body-winery [data-panel-id]").length >= 5 && !document.querySelector("#body-winery .winery-soon")));
   await fixedWhileScrolling(page, "winery");
   await tab(page, "chat"); await sleep(300);
   check("launcher hidden on the Chat tab", !(await launcherRect(page)).shown);
@@ -325,6 +458,14 @@ try {
   // Sign-out mid-answer (mocked stream), then B2 on the same page.
   await signOutMidAnswer(page);
 
+  await customerStage(page, "B2 desktop", "Harvest", { dates: true }); // today, 2026-10-27
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await page.hover('#body-vineyard [data-panel-id="map"] .blk[data-id]');
+  const tip = await page.evaluate(() => document.querySelector(".tip")?.innerText ?? "");
+  check("block-map hover: name and acres only, no site or simulated soil figure", /Acres/.test(tip) && !/Site|ft\b|Soil|VWC/.test(tip), tip.replace(/\n/g, " | "));
+  await customerLabour(page, labourLog, "B2 desktop");
+  await customerWinery(page, "B2 desktop");
+
   // ── Customer B2: role gating unchanged ───────────────────────────────────
   for (const t of ["vineyard", "winery"]) {
     await tab(page, t); await sleep(t === "winery" ? 5000 : 500);
@@ -346,6 +487,7 @@ try {
   const pctx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
   await guardChat(pctx);
   const phone = await pctx.newPage();
+  const phoneLabour = watchLabour(phone);
   await open(phone);
   await signIn(phone, CUSTOMER_B2);
   const peek0 = await phone.evaluate(() => document.querySelector("#cw-label").classList.contains("peek"));
@@ -380,7 +522,32 @@ try {
   check("phone: sheet slides down on close", !pc.open && pc.running > 0, JSON.stringify({ running: pc.running }));
   await settle();
   check("phone: close returns to the page", !(await winState(phone)).open && (await launcherRect(phone)).shown);
+  await customerStage(phone, "B2 phone 390", "Harvest");
+  await customerLabour(phone, phoneLabour, "B2 phone");
+  await customerWinery(phone, "B2 phone");
   await pctx.close();
+
+  // ── Phone: operator labour section (single column, unchanged) ───────────
+  const octx = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await guardChat(octx);
+  const ophone = await octx.newPage();
+  await open(ophone);
+  await signIn(ophone, OPERATOR);
+  await ophone.waitForFunction(() => document.querySelector('[data-panel-id="labcost"] .tbl-scroll'), null, { timeout: 30_000 });
+  const oL = await labourLayout(ophone);
+  check("operator phone: labour panels stacked full width, no horizontal overflow", Math.abs(oL.hours.w - oL.gridW) < 2 && Math.abs(oL.cost.w - oL.gridW) < 2 && oL.cost.y > oL.hours.y && oL.docW <= oL.vw, JSON.stringify(oL));
+  await labourShot(ophone, "operator-phone-labour-section");
+  check("operator phone: no vineyard-year strip", await ophone.evaluate(() => !document.querySelector("#vineyard-stage")));
+  await octx.close();
+
+  // ── 320px customer on the page's own fake clock (?test_now, localhost only) ─
+  const sctx = await browser.newContext({ viewport: { width: 320, height: 640 }, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
+  await guardChat(sctx);
+  const small = await sctx.newPage();
+  await open(small, `${DASHBOARD}${DASHBOARD.includes("?") ? "&" : "?"}test_now=2026-06-10T19:00:00Z`);
+  await signIn(small, CUSTOMER_B2);
+  await customerStage(small, "B2 phone 320 (clock 2026-06-10)", "Flowering and fruitset");
+  await sctx.close();
 
   // ── Rating + "This was wrong" UI (flag forced on, everything test-served) ─
   const ctx2 = await browser.newContext({ viewport: { width: 1440, height: 900 } });

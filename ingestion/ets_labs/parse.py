@@ -46,6 +46,7 @@ import csv
 import re
 from datetime import date
 from pathlib import Path
+from vintage import vintage_of
 
 RAW_DIR = Path(__file__).parent.parent.parent / "seed-data" / "lab_raw"
 DEFAULT_PATH = RAW_DIR / "ETSLabsReport_09_20_2026.csv"
@@ -208,7 +209,7 @@ def parse(path: Path = DEFAULT_PATH) -> tuple[list[dict], list[dict], list[dict]
             "sample_description_raw": desc,
             "sample_type": SAMPLE_TYPE_BY_SAMPLE_NO[sample_no],
             "block_id": block_id,
-            "vintage": collected_on.year,
+            "vintage": vintage_of(collected_on),
             "collected_on": collected_on.isoformat(),
             "collected_on_source": collected_on_source,
             "received_on": received_on.isoformat(),

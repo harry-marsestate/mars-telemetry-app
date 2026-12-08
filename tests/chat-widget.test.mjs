@@ -1,5 +1,5 @@
 // The floating chat window and the Chat tab are two views of ONE
-// conversation (web/index.html §8). Loads the chat section into a Node vm
+// conversation (archive/classic-ui/index.html §8). Loads the chat section into a Node vm
 // (tests/helpers/chat-harness.mjs) with a scripted SSE stream.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';

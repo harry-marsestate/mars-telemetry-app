@@ -1,5 +1,5 @@
 // A conversation must never be carried from one signed-in user to the next
-// (web/index.html §8 resetChat/chatGen, and runSessionGate). chatHistory
+// (archive/classic-ui/index.html §8 resetChat/chatGen, and runSessionGate). chatHistory
 // replays raw tool results, so a turn crossing accounts would put one user's
 // rows -- operator-only ones included -- into the next user's model context.
 import { test } from 'node:test';

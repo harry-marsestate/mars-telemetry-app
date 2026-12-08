@@ -1,0 +1,47 @@
+/* AMBER: self-hosted fonts (the mockup used a Google Fonts @import), and the owner-approved font step at the end. */
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; font-display: swap; src: url(/amber/fonts/ibm-plex-mono-400.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; font-display: swap; src: url(/amber/fonts/ibm-plex-mono-500.woff2) format("woff2"); }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 600; font-display: swap; src: url(/amber/fonts/ibm-plex-mono-600.woff2) format("woff2"); }
+@font-face { font-family: "Space Grotesk"; font-weight: 300 700; font-display: swap; src: url(/amber/fonts/space-grotesk-var.woff2) format("woff2"); }
+
+/* ==== FONT STEP (owner-approved deviation from the mockup, 2026-11-21; docs/amber-ui-mapping.md) ====
+   Expanded atlas: details panel and map-control text +1px (0.75pt); the panel
+   title and map labels unchanged. Sizes are the mirrored CSS's own + the step.
+   The details panel is wider (300px -> 340px) and may run taller, so the larger
+   text fits without clipping; camera unchanged.
+   REVERT: set --atlas-text-step to 0px and the panel width back (or delete this block). */
+:root { --atlas-text-step: 1px; }
+/* details panel: title kept; labels, values, note text */
+body.archive-full .atlas-inspector[open] { width: 340px; }
+body.archive-embed.archive-full .atlas-inspector aside { max-height: calc(100svh - 110px); }
+body.archive-embed .facts { font-size: calc(10px + var(--atlas-text-step)); }
+body.archive-embed .facts dt { font-size: calc(8px + var(--atlas-text-step)); }
+body.archive-embed.archive-full .inspector p { font-size: calc(10px + var(--atlas-text-step)); }
+body.archive-embed .feature-code { font-size: calc(9px + var(--atlas-text-step)); }
+body.archive-embed .terrain-record { font-size: calc(9px + var(--atlas-text-step)) !important; }
+body.archive-embed .record-flag { font-size: calc(10px + var(--atlas-text-step)) !important; }
+body.archive-embed .inspector-actions button, body.archive-embed .atlas-ask { font-size: calc(9px + var(--atlas-text-step)); }
+body.archive-embed #tour-count { font-size: calc(9px + var(--atlas-text-step)); }
+body.archive-embed #tour-box button { font-size: calc(8px + var(--atlas-text-step)); }
+/* panel headers and map controls */
+body.archive-embed.archive-full details > summary { font-size: calc(9px + var(--atlas-text-step)); }
+body.archive-embed .atlas-inspector > summary span, body.archive-embed.archive-full .atlas-layer-panel > summary { font-size: calc(8px + var(--atlas-text-step)); }
+body.archive-embed .controls .view-presets button { font-size: calc(9px + var(--atlas-text-step)); }
+body.archive-embed .camera-buttons button { font-size: calc(8px + var(--atlas-text-step)); }
+body.archive-embed .layer-grid label, body.archive-embed .relief-label { font-size: calc(9px + var(--atlas-text-step)); }
+body.archive-embed .layers .micro { font-size: calc(8px + var(--atlas-text-step)) !important; }
+body.archive-embed .map-feedback { font-size: calc(8px + var(--atlas-text-step)); }
+body.archive-embed.archive-full .view-bottom { font-size: calc(7px + var(--atlas-text-step)); }
+@media (max-width: 800px) {
+  body.archive-embed .relief-label { font-size: calc(8px + var(--atlas-text-step)); }
+  body.archive-embed .layers .micro { font-size: calc(7px + var(--atlas-text-step)) !important; }
+}
+@media (max-width: 600px) {
+  body.archive-full .atlas-inspector[open] { width: min(320px, calc(100% - 20px)); }
+  body.archive-embed.archive-full details > summary { font-size: calc(8px + var(--atlas-text-step)); }
+  body.archive-embed.archive-full .view-bottom { font-size: calc(6px + var(--atlas-text-step)); }
+}
+/* ==== end FONT STEP ==== */
+
+/* AMBER: the dropdown arrow 12px in from the right edge, as in the app (web/amber/css/real.css); this page does not load real.css. */
+select:not([multiple]):not([size]) { -webkit-appearance: none; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffb45f' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px; }

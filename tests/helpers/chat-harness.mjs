@@ -1,10 +1,10 @@
-// Loads web/index.html's chat section (§8, up to §9) into a Node vm with a
+// Loads archive/classic-ui/index.html's chat section (§8, up to §9) into a Node vm with a
 // minimal fake DOM and a scriptable `sb`, so chat state can be tested without a
 // browser. Only what §8 touches is faked; anything else throws loudly.
 import { readFileSync } from 'node:fs';
 import vm from 'node:vm';
 
-export const HTML = readFileSync(new URL('../../web/index.html', import.meta.url), 'utf8');
+export const HTML = readFileSync(new URL('../../archive/classic-ui/index.html', import.meta.url), 'utf8');
 
 export function section(startMarker, endMarker) {
   const a = HTML.indexOf(startMarker), b = HTML.indexOf(endMarker, a);
@@ -93,6 +93,6 @@ export function loadChat({ extra = '', invoke, from, globals = {}, transform = (
   ctx.window = ctx;
   vm.createContext(ctx);
   const src = transform(section('/* §8 ── CHAT', '/* §9 ──')) + '\n' + extra;
-  vm.runInContext(src, ctx, { filename: 'web/index.html#chat' });
+  vm.runInContext(src, ctx, { filename: 'archive/classic-ui/index.html#chat' });
   return { ctx, $, calls, els };
 }

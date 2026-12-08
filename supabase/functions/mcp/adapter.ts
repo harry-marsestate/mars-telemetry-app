@@ -215,6 +215,7 @@ class SelectBuilder implements PromiseLike<PgrstResult> {
 const SET_RPCS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
   series_bucketed: { p_metric: "text", p_block: "text", p_vintage: "integer", p_start: "timestamptz", p_end: "timestamptz", p_bucket: "interval", p_agg: "text" },
   anomalies_eval: { p_vintage: "integer", p_as_of: "timestamptz", p_tab: "text" },
+  pmi_daily: { p_vintage: "integer" },
 };
 
 // Scalar (jsonb-returning) RPCs: the three gateway health functions, and the

@@ -1,5 +1,6 @@
 import { labourResult } from "./labour-totals.ts";
-import { currentVintage, vintagesThrough } from "../_shared/vintage.ts";
+import { labourBasisNote } from "../_shared/labour-basis.ts";
+import { currentVintage, harvestVintage, vintageFirstDay, vintageLastDay, vintagesThrough } from "../_shared/vintage.ts";
 import { DASHBOARD_GUIDE } from "../_shared/dashboard-guide.generated.ts";
 import {
   analyteFamily, applyBounds, dayLabel, describeChange, isBareDate, normLower, normText, normUpper,
@@ -54,12 +55,10 @@ export async function fetchDomainReality(supabase: any, vintages: number[] = all
 }
 
 function isDomainReal(reality: DomainReality, domain: string, vintage: number): boolean {
-  // Fails open (real=true) on a domain domain_reality() doesn't know
-  // about, or when the RPC itself failed above -- same "don't silently
-  // hide data from an 'all'-mode account" convention web/index.html's
-  // isDomainReal() uses. A real-only account only loses gating for that
-  // one request in a genuine RPC failure, never the reverse.
-  return reality.get(domain)?.has(vintage) ?? true;
+  // No simulated data (2026-11-18): fails CLOSED. A domain domain_reality()
+  // doesn't report, or a failed RPC (empty map), is "no data available",
+  // never a reason to return rows that might be simulated.
+  return reality.get(domain)?.has(vintage) ?? false;
 }
 
 // The distinct, non-error result shape every gated tool returns instead
@@ -70,11 +69,13 @@ function isDomainReal(reality: DomainReality, domain: string, vintage: number): 
 // rather than reporting an error or claiming no data exists. See
 // buildSystemPrompt()'s real-only-mode note in index.ts for how the
 // model is told to read this field.
-function realOnlyBlockedResult(description: string): ToolResult {
+// No simulated data anywhere (owner decision 2026-11-18): a metric with no
+// real data for a vintage returns this, never the stored simulated rows.
+export function noDataResult(description: string): ToolResult {
   return {
     content: JSON.stringify({
-      real_only_mode_blocked: true,
-      message: `This account is set to real-data-only mode. ${description} is simulated, not real, so it has been withheld rather than returned.`,
+      data_not_available: true,
+      message: `No data available: ${description}. Say plainly that this data is not available; never estimate, approximate or fill it in.`,
     }),
     isError: false,
   };
@@ -83,9 +84,14 @@ function realOnlyBlockedResult(description: string): ToolResult {
 // Vintages whose GDD is calibrated, read from the dashboard's own GDD
 // labels (CALIBRATED_GDD_VINTAGES in web/index.html, via the generated
 // guide), so this description never hard-codes a second copy.
+// Powdery Mildew Index text for get_derived_series (docs/POWDERY-MILDEW-INDEX.md).
+// Same plain description as the dashboard's hover text, with both caveats.
+export const PMI_TOOL_TEXT =
+  "UC IPM Model 2 (Snyder et al., UC Cooperative Extension Leaflet 21342, 1983): each day's high and low temperature give a dmi from the model's table (0.043 to 0.167), added up into pmi from twelve days after leaf appearance or 6-inch shoot growth until the berries contain 12-15% sugar. We have no recorded dates, so the season start and end are ESTIMATES (budburst estimated from temperature, end capped at our first sugar sample), and a day outside the table adds nothing (dmi_note says so), so pmi is a MINIMUM. No risk bands: never describe a value as high, low or risky. pmi is null outside the estimated season (never zero), and is never carried from one vintage into the next.";
 const CALIBRATED_GDD_TEXT = (() => {
   const gdd = DASHBOARD_GUIDE.panels.find((p) => p.id === "gdd");
-  const vs = DASHBOARD_GUIDE.vintages.filter((v) => /calibrated to/.test(gdd?.provenance[String(v)]?.real ?? ""));
+  const vs = DASHBOARD_GUIDE.vintages.filter((v) => /calibrated to/.test(gdd?.provenance[String(v)]?.real ?? ""))
+    .map((v) => /provisionally calibrated/.test(gdd?.provenance[String(v)]?.real ?? "") ? `${v} (provisional)` : String(v));
   return vs.length ? vs.join(", ") : "none currently";
 })();
 
@@ -93,11 +99,11 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_series",
     description:
-      "Time-bucketed readings from the estate's stored series, averaged (or summed, for precipitation/irrigation) into buckets across a time range. These are NOT on-site IoT sensors. air_temp, humidity and precipitation are Open-Meteo ECMWF IFS model output; soil_moisture and soil_temp are Open-Meteo ERA5-Land modelled surface soil (0-7 cm, published about five days late). Both are estate-wide, with no per-block values, so omit block for them. irrigation_volume is Mars Vineyard Farming records for some vintages and simulated otherwise. wind_speed, wind_dir, uv, cellar_temp, cellar_rh and per-block soil probes are simulated demonstration data. Every response states its source per vintage, in the dashboard's own words; repeat it, and never present simulated values as measurements. Block ids are B1, B2 and B3. Block-scoped: a customer only sees blocks they have access to; RLS silently returns no data for inaccessible blocks rather than erroring. The response ends with the effective interval used and a server-computed Changes note (first to last non-empty bucket, change per day, min/max) -- quote those figures rather than computing them.",
+      "Time-bucketed readings from the estate's stored series, averaged (or summed, for precipitation/irrigation) into buckets across a time range. Sources change on 2026-11-13 00:00 Pacific (the on-site sensor cutover); never name a vendor. Before it, air_temp, humidity, precipitation and solar are weather-model output, and soil_moisture and soil_temp are a soil model's surface layer (0-7 cm; soil_moisture is % water by volume). From it, air_temp, humidity, precipitation, solar, wind_speed, wind_dir and soil_temp are on-site sensors (one station on Block 1 that stands for the whole estate; soil_temp converted to F, probe depth unconfirmed). All of these are estate-wide, with no per-block values: omit block for them. solar before the cutover covers 2022-2025 and only Nov 1 - Dec 31, 2025 of vintage 2026. soil_moisture (the model) ends at the cutover. On-site soil moisture is per block and per depth, from 2026-11-13: soil_moisture_8in, soil_moisture_16in, soil_moisture_24in, soil_moisture_32in, soil_moisture_40in, soil_moisture_48in (8 in and 16 in are the headline depths). Pass block (B1, B2 or B3) for them. They are % VWC (percent volumetric water content; unit confirmed by the probe vendor, 2026-11-20): report them as % VWC, unchanged. They are per block and deeper than the model's 0-7 cm surface layer, so do not treat them as a continuation of the model's figures. irrigation_volume is Mars Vineyard Farming records: dated events for 2023 and 2024; 2025 has annual totals per block only (no time series, so get_series returns data_not_available with that note); 2022 has no records and 2026 onward is still being collected. Before 2026-11-13, wind_speed and wind_dir have no data; uv, cellar_temp and cellar_rh have none for any vintage. For those, the tool returns data_not_available, and you must say the data is not available rather than estimate. The climate series cover the whole year of every vintage (vintage N runs Nov 1 of N-1 - Oct 31 of N, Pacific; data from Jan 1 2022; the current vintage through its latest elapsed hour), not only the Apr 1 - Oct 31 growing season. Every response states its source per vintage, in the dashboard's own words; repeat it. Block ids are B1, B2 and B3. Block-scoped: a customer only sees blocks they have access to; RLS silently returns no data for inaccessible blocks rather than erroring. The response ends with the effective interval used and a server-computed Changes note (first to last non-empty bucket, change per day, min/max) -- quote those figures rather than computing them.",
     input_schema: {
       type: "object",
       properties: {
-        metric: { type: "string", description: "Metric key: 'air_temp', 'humidity', 'precipitation', 'soil_moisture', 'soil_temp', 'irrigation_volume', 'wind_speed', 'wind_dir', 'uv', 'cellar_temp', 'cellar_rh'." },
+        metric: { type: "string", description: "Metric key: 'air_temp', 'humidity', 'precipitation', 'soil_moisture' (model, until 2026-11-12), 'soil_temp', 'solar', 'wind_speed', 'wind_dir' (on-site, from 2026-11-13), 'soil_moisture_8in' ... 'soil_moisture_48in' (on-site, per block, % VWC, from 2026-11-13), 'station_battery_v' (weather station 1065, Block 1), 'station_battery_v_1078' (soil station, Block 2), 'station_battery_v_1077' (soil station, Block 3) (on-site station batteries in volts, operators only, from 2026-11-13; omit block), 'irrigation_volume' (data where available); 'uv', 'cellar_temp', 'cellar_rh' have no data yet." },
         block: { type: "string", description: "Block id: 'B1', 'B2' or 'B3' (case and surrounding spaces ignored). Omit for all accessible blocks -- and always omit it for estate-wide model data (air_temp, humidity, precipitation, soil_moisture, soil_temp), which has no per-block values." },
         vintage: { type: "integer", description: "Vintage (harvest year), e.g. 2024. Omit for all vintages." },
         start: { type: "string", description: "ISO 8601 start timestamp, or a calendar date 'YYYY-MM-DD' meaning the start of that Pacific (estate) day." },
@@ -111,13 +117,13 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_derived_series",
     description:
-      `Derived daily climate metrics for a vintage, computed from Open-Meteo ECMWF IFS modelled air temperature and humidity (model output, not on-site measurement): cumulative growing degree days (gdd_cumulative_calibrated -- calibrated against the Napa Valley Grapegrowers Growing Conditions Report figures for Angwin for vintages that have such a report (${CALIBRATED_GDD_TEXT}), uncalibrated for any other vintage, such as one without a report yet; say which when you quote it), average-based vapor pressure deficit (vpd_kpa), peak-hour vapor pressure deficit (vpd_peak_kpa), uncalibrated diurnal temperature range (dtr_f), and reference evapotranspiration (et0_in -- a Hargreaves estimate from air temperature alone with a fixed radiation term; it uses no wind, humidity or solar data). One row per day. Defaults to the vintage's growing-season range if start_date/end_date are omitted; a bare end_date includes that whole day. The response ends with the effective interval and a server-computed Changes note (GDD gained and per day, min/max/mean of each other field) -- quote those figures rather than computing them.`,
+      `Derived daily climate metrics for a vintage, computed from the estate's air temperature and humidity (weather-model output until 2026-11-12, on-site sensors from 2026-11-13; never name a vendor): cumulative growing degree days (gdd_cumulative_calibrated -- calibrated against the Napa Valley Grapegrowers Growing Conditions Report figures for Angwin for vintages that have such a report (${CALIBRATED_GDD_TEXT}), uncalibrated for any other vintage, such as one without a report yet; say which when you quote it), average-based vapor pressure deficit (vpd_kpa), peak-hour vapor pressure deficit (vpd_peak_kpa), uncalibrated diurnal temperature range (dtr_f), and reference evapotranspiration (et0_in -- a Hargreaves estimate from air temperature alone with a fixed radiation term; it uses no wind, humidity or solar data). Also the Powdery Mildew Index (pmi) and the daily mildew index (dmi): ${PMI_TOOL_TEXT} One row per day, for every day of the calendar year (Jan 1 - Dec 31). GDD accrues only Apr 1 - Oct 31: it is 0 before Apr 1 and flat after Oct 31, by definition, not missing data. Defaults to the growing season (Apr 1 to Oct 31, or to the latest day for the current vintage) if start_date/end_date are omitted; pass dates for winter months. A bare end_date includes that whole day. The response ends with the effective interval and a server-computed Changes note (GDD gained and per day, min/max/mean of each other field) -- quote those figures rather than computing them.`,
     input_schema: {
       type: "object",
       properties: {
         vintage: { type: "integer", description: "Vintage (harvest year), e.g. 2024." },
-        start_date: { type: "string", description: "Calendar date, e.g. '2024-04-01' (inclusive). Defaults to the start of the growing season." },
-        end_date: { type: "string", description: "Calendar date, inclusive of that whole day. Defaults to the latest data for the current vintage, or end of season for an archived vintage." },
+        start_date: { type: "string", description: "Calendar date, e.g. '2023-11-01' (inclusive; vintage 2024 runs 2023-11-01 - 2024-10-31). Defaults to Apr 1, the start of the growing season." },
+        end_date: { type: "string", description: "Calendar date, inclusive of that whole day, up to Oct 31 (the vintage's last day). Defaults to the latest data for the current vintage, or Oct 31 (end of season) for an archived vintage." },
       },
       required: ["vintage"],
     },
@@ -125,12 +131,12 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_anomalies",
     description:
-      "Evaluation of vineyard anomaly rules (soil moisture, DTR, VPD, humidity, wind) against the stored climate data (Open-Meteo model output; the wind rule runs on simulated wind, so treat a wind result as demonstration only), as of a given snapshot. Only vineyard-tab rules are wired to real data; winery/tank anomalies are not covered by this tool. Defaults to the current vintage (see the date line in your instructions) as of its live snapshot -- pass vintage/as_of explicitly to check an archived vintage (e.g. 'were there issues in 2022?').",
+      "Evaluation of vineyard anomaly rules (soil moisture, DTR, VPD, humidity) against the stored climate data (weather model until 2026-11-12, on-site sensors from 2026-11-13), as of a given snapshot. Soil-moisture rules are suspended from 2026-11-13 until the on-site probes' unit and thresholds are confirmed. A rule whose metric has no data for the vintage does not run (there is no wind data, so the wind rule never fires). Only vineyard-tab rules are wired to real data; winery/tank anomalies are not covered by this tool. Defaults to the current vintage (see the date line in your instructions) as of its live snapshot -- pass vintage/as_of explicitly to check an archived vintage (e.g. 'were there issues in 2022?').",
     input_schema: {
       type: "object",
       properties: {
         vintage: { type: "integer", description: "Vintage (harvest year) to evaluate. Defaults to the current vintage." },
-        as_of: { type: "string", description: "ISO 8601 timestamp to evaluate as of. Defaults to the current live snapshot for the current vintage, or end-of-year for an archived vintage." },
+        as_of: { type: "string", description: "ISO 8601 timestamp to evaluate as of. Defaults to the current live snapshot for the current vintage, or the vintage's end (Oct 31, 23:59:59 Pacific) for an archived vintage." },
       },
       required: [],
     },
@@ -169,7 +175,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_labour_summary",
     description:
-      "Real vineyard labor hours and cost per operation category and vintage (e.g. Canopy Management, Irrigation, Harvest), sourced from actual Silverado hours invoices (2023, 2024) and the Mars Invoice Backup (2026, ingested month by month as new invoices arrive). No block dimension -- the source records are job-category/task/role, not per-block. Returns labor_cost and expense_cost SEPARATELY (some categories -- Fertilize, Disease Control, Irrigation, Other -- also carry folded-in invoice expenses that have cost but no hours); cost_per_hour is computed from labor_cost only, never the combined total. Coverage is uneven and NOT comparable across vintages: some vintages cover only part of the year, some (the current one) grow month by month as invoices arrive, and some have no labour records of any kind (returns empty for them, not simulated data). The month range per vintage is NOT fixed here -- always read it from this tool's own returned Coverage note, computed from the data on every call, rather than assuming a specific month or month count. Pass period_month to scope the answer to ONE specific calendar month (e.g. 'what did we spend in August specifically') instead of the whole vintage -- without it, results are summed across every month on file for that vintage, which is almost certainly NOT what a month-specific question wants. Use the supplied totals.display values verbatim for headline totals and the total row; NEVER sum category rows yourself or average category rates. totals contains exact decimal sums; display rounds once to two decimals. Empty categories mean no records, NOT known zero spend. Operator access only -- returns no rows for customer or pending accounts.",
+      "Real vineyard labor hours and cost per operation category and vintage (e.g. Canopy Management, Irrigation, Harvest), sourced from the estate's vineyard-management invoices (the current vintage ingested month by month as new invoices arrive). 2022, 2023 and 2024 are labour only: no expenses are on file for them, so their expense_cost is not recorded (not zero spend) and their total_cost is labour only -- compare labor_cost, never total_cost, across vintages; each result carries a Cost basis note when it applies. No block dimension -- the source records are job-category/task/role, not per-block. Returns labor_cost and expense_cost SEPARATELY (some categories -- Fertilize, Disease Control, Irrigation, Other -- also carry folded-in invoice expenses that have cost but no hours); cost_per_hour is computed from labor_cost only, never the combined total. Coverage is uneven and NOT comparable across vintages: some vintages cover only part of the year, some (the current one) grow month by month as invoices arrive, and some have no labour records of any kind (returns empty for them: the data is not available). The month range per vintage is NOT fixed here -- always read it from this tool's own returned Coverage note, computed from the data on every call, rather than assuming a specific month or month count. Pass period_month to scope the answer to ONE specific calendar month (e.g. 'what did we spend in August specifically') instead of the whole vintage -- without it, results are summed across every month on file for that vintage, which is almost certainly NOT what a month-specific question wants. Use the supplied totals.display values verbatim for headline totals and the total row; NEVER sum category rows yourself or average category rates. totals contains exact decimal sums; display rounds once to two decimals. Empty categories mean no records, NOT known zero spend. Operator access only -- returns no rows for customer or pending accounts.",
     input_schema: {
       type: "object",
       properties: {
@@ -183,7 +189,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_berry_maturity",
     description:
-      "Real vineyard berry-maturity sampling per block per collection date (brix, pH, titratable acidity, L-malic acid, glucose+fructose, berry weight, berry volume, berry volume variability, sugar per berry), sourced from ETS Labs. Reads berry_maturity_by_block, a view over CURRENT (non-superseded) samples only -- never the raw lab_samples/lab_results tables, which intentionally retain superseded reissue rows. Every row carries its provenance: lab_sample_no (the ETS sample number), collected_on_source ('description' = date stated in the sample description, 'report' = date stated on the ETS report, 'inferred_from_receipt' = date inferred from the lab's receipt date) and collected_on_inferred (true when the date was inferred, not recorded) -- say so when you quote an inferred date. Coverage is UNEVEN and NOT comparable across vintages: early vintages ran a smaller panel (brix/pH/TA only), so absent analytes there mean not measured, never zero or a real change in the vineyard. The number of collection dates, the analytes measured and the vintages with no maturity sampling are NOT fixed here -- they change as new ETS reports arrive; always read this tool's own returned Coverage note, which is computed from the data on every call. Each result ends with a server-computed Changes note per block and vintage (first to last collection date, change per day, and every step between consecutive dates) -- quote it rather than computing rates yourself. Deliberately does NOT expose the underlying 20-bin Dyostem berry-size histogram -- that's raw instrument detail with no value in a chat answer; berry_volume_variability_pct already carries the same ripening-uniformity signal as one number. Operator access only (customer/pending accounts get no rows, enforced by the view's own RLS, not an application check here). Never gated by real-only mode -- this data has no simulated counterpart to withhold, same as get_labour_summary.",
+      "Real vineyard berry-maturity sampling per block per collection date (brix, pH, titratable acidity, L-malic acid, glucose+fructose, berry weight, berry volume, berry volume variability, sugar per berry), sourced from ETS Labs. Reads berry_maturity_by_block, a view over CURRENT (non-superseded) samples only -- never the raw lab_samples/lab_results tables, which intentionally retain superseded reissue rows. Every row carries its provenance: lab_sample_no (the ETS sample number), collected_on_source ('description' = date stated in the sample description, 'report' = date stated on the ETS report, 'inferred_from_receipt' = date inferred from the lab's receipt date) and collected_on_inferred (true when the date was inferred, not recorded) -- say so when you quote an inferred date. Coverage is UNEVEN and NOT comparable across vintages: early vintages ran a smaller panel (brix/pH/TA only), so absent analytes there mean not measured, never zero or a real change in the vineyard. The number of collection dates, the analytes measured and the vintages with no maturity sampling are NOT fixed here -- they change as new ETS reports arrive; always read this tool's own returned Coverage note, which is computed from the data on every call. Each result ends with a server-computed Changes note per block and vintage (first to last collection date, change per day, and every step between consecutive dates) -- quote it rather than computing rates yourself. Deliberately does NOT expose the underlying 20-bin Dyostem berry-size histogram -- that's raw instrument detail with no value in a chat answer; berry_volume_variability_pct already carries the same ripening-uniformity signal as one number. Operator access only (customer/pending accounts get no rows, enforced by the view's own RLS, not an application check here).",
     input_schema: {
       type: "object",
       properties: {
@@ -198,7 +204,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_smoke_markers",
     description:
-      "Real smoke-taint marker lab results per sample (the nine free volatile phenols -- guaiacol, 4-methylguaiacol, 4-methylsyringol, m-/o-/p-cresol, cresols (sum), phenol, syringol -- plus the six glycosylated conjugate markers of the same compounds), sourced from ETS Labs. Reads lab_results_current, filtered to just these analytes -- never lab_results directly, which intentionally retains superseded reissue rows (confirmed live: querying it directly for this exact data returned every value twice before this fix). Every row carries result_operator ('=' or '<') separately from result_numeric: a '<' row is a detection-limit censored result (e.g. '< 0.5'), and must be reported as below/under that limit, NEVER as a plain measured number. units differ by sample basis and are NEVER interchangeable: µg/kg is berry-mass basis, µg/L is liquid/juice basis -- always quote the unit given with the value, never convert or compare a µg/kg figure to a µg/L one as if equal. Every row carries lab_sample_no and collected_on_source/collected_on_inferred (whether the collection date was recorded or inferred). Which vintages, blocks and sample bases have smoke screening is NOT fixed here (new ETS reports add samples) -- read this tool's returned Coverage note, computed from the data on every call. Operator access only (RLS-enforced, not an application check). Never gated by real-only mode -- no simulated counterpart exists for this data.",
+      "Real smoke-taint marker lab results per sample (the nine free volatile phenols -- guaiacol, 4-methylguaiacol, 4-methylsyringol, m-/o-/p-cresol, cresols (sum), phenol, syringol -- plus the six glycosylated conjugate markers of the same compounds), sourced from ETS Labs. Reads lab_results_current, filtered to just these analytes -- never lab_results directly, which intentionally retains superseded reissue rows (confirmed live: querying it directly for this exact data returned every value twice before this fix). Every row carries result_operator ('=' or '<') separately from result_numeric: a '<' row is a detection-limit censored result (e.g. '< 0.5'), and must be reported as below/under that limit, NEVER as a plain measured number. units differ by sample basis and are NEVER interchangeable: µg/kg is berry-mass basis, µg/L is liquid/juice basis -- always quote the unit given with the value, never convert or compare a µg/kg figure to a µg/L one as if equal. Every row carries lab_sample_no and collected_on_source/collected_on_inferred (whether the collection date was recorded or inferred). Which vintages, blocks and sample bases have smoke screening is NOT fixed here (new ETS reports add samples) -- read this tool's returned Coverage note, computed from the data on every call. Operator access only (RLS-enforced, not an application check).",
     input_schema: {
       type: "object",
       properties: {
@@ -212,7 +218,7 @@ export const TOOLS: Anthropic.Tool[] = [
   {
     name: "get_wine_lab_results",
     description:
-      "Real winery lab chemistry from ETS Labs, by lab sample: fermentation checks on fermenting must/ferments, finished-wine chemistry (ethanol, VA, TA, pH, free/total SO2, YAN, ammonia, potassium, malic acid, glucose+fructose, brix) and specialty QC panels (microbial safety, heat/cold stability trials, fining trials, conductivity). SOURCE: ETS only -- InnoVint's own per-lot cellar analyses are in get_lot_analyses. Find a sample by lab_sample_no (exact ETS sample number, e.g. '310313008'), by lot_code (exact lot code, also resolving an InnoVint lot_code that maps to an ETS description, e.g. 'MA23CSV3-AP' -> 'MA23CSV3'), or by sample_description (partial match on ETS's description, e.g. 'MA23CS', 'T-7 V-2'; a value that is exactly a sample number also matches that sample). When nothing matches, the response names matching vineyard samples (get_berry_maturity/get_smoke_markers) or InnoVint lots (get_lot_analyses); follow that pointer before asking the user. CAUTION: some descriptions are literal substrings of others in the SAME vintage (e.g. 'MA22CS' also matches 'MA22CSV2' and 'MA22CSV3'); the response always states which distinct sample_description values matched -- use lot_code or lab_sample_no for one lot or sample. The same analyte can be reported at different reference temperatures -- e.g. ethanol_at_20c AND ethanol_at_60f on the same sample: different measurements, never interchangeable; when you filter on one, the response lists every variant on file for those samples, with values, plus InnoVint's readings of the same analyte for the matching lot (get_lot_analyses). A superseded sample number (e.g. 511113637) is answered with its reissue (511113637A). Every result row carries lab_sample_no, collected_on_source/collected_on_inferred (whether the collection date was recorded or inferred), result_operator ('=' or '<' -- a '<' row is a detection-limit censored result, never report it as a plain number), units, and a reconciliation status against InnoVint's own lot_analyses (lot_match: 'exact' = same lot/date/analyte/value already in lot_analyses, 'value_conflict' = same lot/date/analyte but a DIFFERENT value there, 'date_near' = matched within 3 days not same day, 'ets_only' = no InnoVint counterpart at all -- most rows are 'ets_only', that's expected, not a data quality problem). Returns the exact total_count of matching results and a truncated flag; date coverage per matched lot is computed in the database over every matching sample -- never infer a lot's date range from counting rows yourself. Each result ends with a server-computed Changes note per lot and analyte -- quote it rather than computing rates yourself. Some rows (e.g. a conductivity-test disclaimer or a stability-trial protocol note) have result_numeric=null and only a free-text result_raw -- report their content as text, not as a missing number. Operator access only (RLS-enforced). Never gated by real-only mode -- no simulated counterpart exists for this data.",
+      "Real winery lab chemistry from ETS Labs, by lab sample: fermentation checks on fermenting must/ferments, finished-wine chemistry (ethanol, VA, TA, pH, free/total SO2, YAN, ammonia, potassium, malic acid, glucose+fructose, brix) and specialty QC panels (microbial safety, heat/cold stability trials, fining trials, conductivity). SOURCE: ETS only -- InnoVint's own per-lot cellar analyses are in get_lot_analyses. Find a sample by lab_sample_no (exact ETS sample number, e.g. '310313008'), by lot_code (exact lot code, also resolving an InnoVint lot_code that maps to an ETS description, e.g. 'MA23CSV3-AP' -> 'MA23CSV3'), or by sample_description (partial match on ETS's description, e.g. 'MA23CS', 'T-7 V-2'; a value that is exactly a sample number also matches that sample). When nothing matches, the response names matching vineyard samples (get_berry_maturity/get_smoke_markers) or InnoVint lots (get_lot_analyses); follow that pointer before asking the user. CAUTION: some descriptions are literal substrings of others in the SAME vintage (e.g. 'MA22CS' also matches 'MA22CSV2' and 'MA22CSV3'); the response always states which distinct sample_description values matched -- use lot_code or lab_sample_no for one lot or sample. The same analyte can be reported at different reference temperatures -- e.g. ethanol_at_20c AND ethanol_at_60f on the same sample: different measurements, never interchangeable; when you filter on one, the response lists every variant on file for those samples, with values, plus InnoVint's readings of the same analyte for the matching lot (get_lot_analyses). A superseded sample number (e.g. 511113637) is answered with its reissue (511113637A). Every result row carries lab_sample_no, collected_on_source/collected_on_inferred (whether the collection date was recorded or inferred), result_operator ('=' or '<' -- a '<' row is a detection-limit censored result, never report it as a plain number), units, and a reconciliation status against InnoVint's own lot_analyses (lot_match: 'exact' = same lot/date/analyte/value already in lot_analyses, 'value_conflict' = same lot/date/analyte but a DIFFERENT value there, 'date_near' = matched within 3 days not same day, 'ets_only' = no InnoVint counterpart at all -- most rows are 'ets_only', that's expected, not a data quality problem). Returns the exact total_count of matching results and a truncated flag; date coverage per matched lot is computed in the database over every matching sample -- never infer a lot's date range from counting rows yourself. Each result ends with a server-computed Changes note per lot and analyte -- quote it rather than computing rates yourself. Some rows (e.g. a conductivity-test disclaimer or a stability-trial protocol note) have result_numeric=null and only a free-text result_raw -- report their content as text, not as a missing number. Operator access only (RLS-enforced).",
     input_schema: {
       type: "object",
       properties: {
@@ -295,6 +301,26 @@ export async function runTool(
   }
 }
 
+// The vintages (Nov 1 - Oct 31, Pacific) an instant range touches.
+export function pacificYearsSpanned(startMs: number, endMs: number): number[] {
+  const a = harvestVintage(startMs), b = harvestVintage(endMs);
+  return Array.from({ length: b - a + 1 }, (_, i) => a + i);
+}
+
+// get_derived_series' default window, shared with the MCP gateway's
+// total_count so both count the same rows: from Apr 1, and to Oct 31 for an
+// archived vintage (the current one runs to its latest day). daily_derived
+// holds every day of the year; the default stays the growing season.
+export function derivedSeriesDates(input: Record<string, unknown>): { start_date?: string; end_date?: string } {
+  const vintage = Number(input.vintage);
+  const end = input.end_date as string | undefined;
+  const start_date = (input.start_date as string | undefined) ??
+    (end != null && end < `${vintage}-04-01` ? vintageFirstDay(vintage) : `${vintage}-04-01`);
+  const end_date = end ??
+    (input.start_date == null && vintage < currentToolVintage() ? `${vintage}-10-31` : undefined);
+  return { start_date, end_date };
+}
+
 // deno-lint-ignore no-explicit-any
 async function getSeries(supabase: any, input: Record<string, unknown>, dataMode: string, domainReality: DomainReality): Promise<ToolResult> {
   const { metric, vintage, bucket_hours, agg } = input as {
@@ -324,20 +350,18 @@ async function getSeries(supabase: any, input: Record<string, unknown>, dataMode
   // Real-only-data-mode gate (2026-09-13). No explicit `vintage` param
   // doesn't mean "no vintage" -- start/end are real calendar timestamps,
   // so the vintage(s) touched are derived from their years. Checks EVERY
-  // year the requested range spans (usually one, since a growing season
-  // runs Apr-Oct within a single calendar year) -- if real-only mode is
+  // vintage (Pacific calendar year) the requested range spans -- the UTC
+  // year made 'December 2025' (ending Jan 1 07:59 UTC) also count 2026 -- if real-only mode is
   // on and ANY touched year is simulated for this metric, the whole
   // request is blocked rather than silently returning a partial series.
   if (dataMode === "real_only") {
     const years = vintage != null
       ? [vintage]
-      : Array.from(
-        { length: new Date(endMs).getUTCFullYear() - new Date(startMs).getUTCFullYear() + 1 },
-        (_, i) => new Date(startMs).getUTCFullYear() + i,
-      );
+      : pacificYearsSpanned(startMs, endMs);
     const simulatedYears = years.filter((y) => !isDomainReal(domainReality, metric, y));
     if (simulatedYears.length) {
-      return realOnlyBlockedResult(`${metric} for ${simulatedYears.join(", ")}`);
+      const annual = simulatedYears.map((y) => ANNUAL_TOTALS_ONLY[metric]?.[y]).filter(Boolean);
+      return noDataResult(`${metric} for vintage ${simulatedYears.join(", ")}${annual.length ? ` (${annual.join("; ")})` : ""}`);
     }
   }
   const bucketCount = (endMs - startMs) / (bucket_hours * 3600_000);
@@ -368,10 +392,9 @@ async function getSeries(supabase: any, input: Record<string, unknown>, dataMode
   const notes = [`(Effective interval: buckets of ${bucket_hours} h starting from ${new Date(startMs).toISOString()} through ${new Date(endMs).toISOString()}${isBareDate(input.start) || isBareDate(input.end) ? " -- bare dates are whole Pacific calendar days (America/Los_Angeles)" : ""}; ${rounded.length} bucket(s), ${rounded.filter((r) => r.v != null).length} with readings.)`];
   const changes = seriesChanges(rounded.filter((r) => r.v != null).map((r) => ({ t: r.t, v: r.v })), metric);
   if (changes) notes.push(changes);
-  const years = vintage != null ? [vintage] : Array.from(
-    { length: new Date(endMs).getUTCFullYear() - new Date(startMs).getUTCFullYear() + 1 },
-    (_, i) => new Date(startMs).getUTCFullYear() + i,
-  );
+  const years = vintage != null ? [vintage] : pacificYearsSpanned(startMs, endMs);
+  const coverage = await vintageCoverageNotes(supabase, metric, years, block ?? null);
+  if (coverage) notes.push(coverage);
   notes.push(seriesSourceNote(metric, years, domainReality, block ?? null));
   if (block && rounded.length > 0 && rounded.every((r) => r.v == null)) {
     notes.push(`(Every bucket is empty for block ${block}: no ${metric} readings in this range for that block -- check the block id and the metric's date coverage.)`);
@@ -379,19 +402,87 @@ async function getSeries(supabase: any, input: Record<string, unknown>, dataMode
   return { content: JSON.stringify(rounded) + "\n\n" + notes.join(" "), isError: false };
 }
 
+// Real data that is not a time series (no rows to bucket): 2025 irrigation is
+// annual totals per block only (Mars Irrigation 2025.xlsx; the dashboard's
+// "Irrigation by block" panel, operator-only). Same wording as the panel.
+const ANNUAL_TOTALS_ONLY: Record<string, Record<number, string>> = {
+  irrigation_volume: { 2025: "2025 has annual totals only, no dated events; see per-block totals on the Irrigation by block panel" },
+};
+
+// Partial coverage (2026-11-18): where a metric's data covers only part of a
+// vintage (Nov 1 - Oct 31), say exactly which part, as the dashboard does
+// ("Data from Nov 1 to Dec 31, 2025"). One daily series_bucketed call per
+// touched vintage; the current vintage is judged only on its start.
+export async function vintageCoverage(
+  // deno-lint-ignore no-explicit-any
+  supabase: any, metric: string, vintage: number, block: string | null,
+): Promise<{ first: string; last: string } | null> {
+  const start = pacificMidnightUtc(vintageFirstDay(vintage));
+  const end = new Date(Date.parse(pacificMidnightUtc(addDays(vintageLastDay(vintage), 1))) - 1).toISOString();
+  const { data, error } = await supabase.rpc("series_bucketed", {
+    p_metric: metric, p_block: block, p_vintage: vintage, p_start: start, p_end: end, p_bucket: "1 day", p_agg: "avg",
+  });
+  if (error) return null;
+  // deno-lint-ignore no-explicit-any
+  const days = ((data as any[]) ?? []).filter((r) => r.v != null).map((r) => r.t as string);
+  if (!days.length) return null;
+  // Daily buckets drift an hour across a DST change, so a bucket's label can be
+  // the wrong Pacific day: read the first and last bucket hourly for the exact hours.
+  const hourly = async (from: string) => {
+    const { data: h, error: e } = await supabase.rpc("series_bucketed", {
+      p_metric: metric, p_block: block, p_vintage: vintage, p_start: from,
+      p_end: new Date(Date.parse(from) + 25 * 3600_000).toISOString(), p_bucket: "1 hours", p_agg: "avg",
+    });
+    // deno-lint-ignore no-explicit-any
+    return e ? [] : ((h as any[]) ?? []).filter((r) => r.v != null).map((r) => r.t as string);
+  };
+  const [fh, lh] = await Promise.all([hourly(days[0]), hourly(days[days.length - 1])]);
+  return { first: pacificDate(fh[0] ?? days[0]), last: pacificDate(lh[lh.length - 1] ?? days[days.length - 1]) };
+}
+// deno-lint-ignore no-explicit-any
+async function vintageCoverageNotes(supabase: any, metric: string, years: number[], block: string | null): Promise<string | null> {
+  const cur = currentToolVintage();
+  const parts: string[] = [];
+  for (const y of years) {
+    const cov = await vintageCoverage(supabase, metric, y, block);
+    if (!cov) continue;
+    const lateStart = cov.first > addDays(vintageFirstDay(y), 1);
+    const earlyEnd = y !== cur && cov.last < addDays(vintageLastDay(y), -2);
+    if (lateStart || earlyEnd) parts.push(`vintage ${y} (Nov 1, ${y - 1} - Oct 31, ${y}) has ${metric} data only from ${cov.first} to ${y === cur ? "now" : cov.last}`);
+  }
+  return parts.length
+    ? `(Coverage: ${parts.join("; ")}. Nothing outside that is available or estimated: buckets outside it are empty because there is no data. Say so, and never fill the gap.)`
+    : null;
+}
+
 // Where a get_series result really comes from, in the dashboard's own words
 // (DASHBOARD_GUIDE is generated from web/index.html's panel labels), so the
 // chat never calls model output or simulated rows "sensor readings" while the
 // screen says otherwise. domain_reality() decides real vs simulated per year,
 // as it does for the dashboard; an unknown answer is said to be unknown.
-const ESTATE_WIDE_REAL = new Set(["air_temp", "humidity", "precipitation", "soil_moisture", "soil_temp"]);
+const ESTATE_WIDE_REAL = new Set(["air_temp", "humidity", "precipitation", "soil_moisture", "soil_temp", "solar", "wind_speed", "wind_dir",
+  // Station batteries (operators only): one series per station, no block.
+  "station_battery_v", "station_battery_v_1077", "station_battery_v_1078"]);
+// Station batteries (operators only; RLS hides them from customers).
+const STATION_BATTERY: Record<string, string> = {
+  station_battery_v: "weather station 1065, on Block 1",
+  station_battery_v_1078: "soil station 1078, on Block 2",
+  station_battery_v_1077: "soil station 1077, on Block 3",
+};
+// On-site soil moisture by depth (from 2026-11-13): per block, % VWC (vendor-confirmed 2026-11-20).
+const DEPTH_SOIL = /^soil_moisture_(\d+)in$/;
 // Series with only one estate-wide value per time (model output, or a
 // simulated estate-level stand-in): never offered per block.
 const ESTATE_WIDE_ALWAYS = new Set(["air_temp", "humidity", "precipitation", "solar", "wind_speed", "wind_dir", "uv"]);
 export const SCOPE_ESTATE_NOTE = `(Scope: estate-wide -- one series for the whole estate, with no per-block values. Do not offer, describe or address per-block versions of it, e.g. "for B2".)`;
 export function seriesSourceNote(metric: string, years: number[], reality: DomainReality, block: string | null): string {
-  if (metric === "solar") {
-    return "(Source: solar rows are ECMWF IFS modelled radiation where the model was ingested and simulated otherwise; this tool does not say which applies to a bucket. The dashboard's Solar panel does NOT plot these rows -- it shows simulated values -- so never present them as what the panel shows.) " + SCOPE_ESTATE_NOTE;
+  const depth = DEPTH_SOIL.exec(metric);
+  if (depth) {
+    return `(Source: on-site soil probes from 2026-11-13, ${depth[1]} in deep, per block${block ? ` (${block})` : " (pass block B1, B2 or B3)"}; values are % VWC (percent volumetric water content; unit confirmed by the probe vendor, 2026-11-20): report them as % VWC, unchanged. Soil-moisture rules are suspended for these series until thresholds for the probes are set.)`;
+  }
+  const battery = STATION_BATTERY[metric];
+  if (battery) {
+    return `(Source: on-site sensor station battery, in volts (V), operators only, from 2026-11-13: ${battery}. One series per station, so pass no block. No dashboard panel shows it.)`;
   }
   const panel = DASHBOARD_GUIDE.panels.find((p) => p.domain === metric);
   const set = reality.get(metric);
@@ -400,9 +491,12 @@ export function seriesSourceNote(metric: string, years: number[], reality: Domai
     if (!set) return `${y}: source not confirmed`;
     return set.has(y)
       ? `${y}: ${label?.real || "real records"}`
-      : `${y}: SIMULATED demonstration data, not a measurement${label?.notReal ? ` (dashboard label: "${label.notReal}")` : ""}`;
+      : `${y}: no data available`;
   });
   let note = `(Source, as the dashboard labels it -- ${parts.join("; ")}.)`;
+  // Stored unit (metric_registry.unit 'in'; both the weather model and the on-site gauge are
+  // stored in inches, unconverted): say it, so answers never report "no unit".
+  if (metric === "precipitation") note += ` (Unit: inches (in), as stored; get_series sums each bucket, so every value is a rainfall total in inches. Quote values as "X inches" or "X in"; never say the unit is unknown.)`;
   const estateWide = ESTATE_WIDE_ALWAYS.has(metric) || (ESTATE_WIDE_REAL.has(metric) && years.some((y) => set?.has(y)));
   if (estateWide) note += ` ${SCOPE_ESTATE_NOTE}`;
   if (block && ESTATE_WIDE_REAL.has(metric) && years.some((y) => set?.has(y))) {
@@ -427,7 +521,8 @@ function seriesChanges(points: { t: string; v: number }[], metric: string): stri
 
 // deno-lint-ignore no-explicit-any
 async function getDerivedSeries(supabase: any, input: Record<string, unknown>, dataMode: string, domainReality: DomainReality): Promise<ToolResult> {
-  const { vintage, start_date, end_date } = input as { vintage: number; start_date?: string; end_date?: string };
+  const { vintage } = input as { vintage: number };
+  const { start_date, end_date } = derivedSeriesDates(input);
   // daily_derived.day is a Pacific day label stored at UTC midnight
   // (wall-clock), so [D 00:00Z, D+1 00:00Z) is exactly day D.
   const bounds = resolveDateBounds("day", start_date, end_date, "wallclock");
@@ -444,10 +539,10 @@ async function getDerivedSeries(supabase: any, input: Record<string, unknown>, d
   // rather than returning a JSON row array with some columns silently
   // missing.
   if (dataMode === "real_only") {
-    const fields = ["gdd_cumulative_calibrated", "dtr_f", "vpd_kpa", "vpd_peak_kpa", "et0_in"];
+    const fields = ["gdd_cumulative_calibrated", "dtr_f", "vpd_kpa", "vpd_peak_kpa", "et0_in", "pmi", "dmi"];
     const simulatedFields = fields.filter((f) => !isDomainReal(domainReality, f, vintage));
     if (simulatedFields.length) {
-      return realOnlyBlockedResult(`${simulatedFields.join(", ")} for ${vintage}`);
+      return noDataResult(`${simulatedFields.join(", ")} for vintage ${vintage}`);
     }
   }
 
@@ -465,8 +560,11 @@ async function getDerivedSeries(supabase: any, input: Record<string, unknown>, d
     .limit(DERIVED_LIMIT + 1);
   query = applyBounds(query, "day", bounds);
 
-  const { data, error } = await query;
+  // PMI never breaks the rest of the answer: a failed pmi_daily() call leaves pmi/dmi null with a note.
+  const pmiCall = Promise.resolve().then(() => supabase.rpc("pmi_daily", { p_vintage: vintage })).catch((e: unknown) => ({ data: null, error: e }));
+  const [{ data, error }, pmiRes] = await Promise.all([query, pmiCall]);
   if (error) return formatErrorForModel(error);
+  const pmi = pmiByDay(pmiRes);
   // Measured live: dtr_f/vpd_kpa/vpd_peak_kpa/et0_in come back at full double
   // precision (e.g. vpd_kpa: 0.2012390913710435). A single vintage's ~214-row
   // response is ~35KB, so a two-vintage comparison (2 calls in one turn) sent
@@ -496,6 +594,7 @@ async function getDerivedSeries(supabase: any, input: Record<string, unknown>, d
     vpd_kpa: row.vpd_kpa == null ? null : Math.round(row.vpd_kpa * 100) / 100,
     vpd_peak_kpa: row.vpd_peak_kpa == null ? null : Math.round(row.vpd_peak_kpa * 100) / 100,
     et0_in: row.et0_in == null ? null : Math.round(row.et0_in * 1000) / 1000,
+    ...pmiFields(pmi.byDay.get(String(row.day).slice(0, 10))),
   }));
   const truncated = rounded.length > DERIVED_LIMIT;
   const shown = truncated ? rounded.slice(0, DERIVED_LIMIT) : rounded;
@@ -504,6 +603,7 @@ async function getDerivedSeries(supabase: any, input: Record<string, unknown>, d
   ];
   const changes = derivedChanges(shown, vintage);
   if (changes) notes.push(changes);
+  notes.push(pmiNote(pmi, shown, vintage));
   // Where the newest GDD in this window sits against the harvest band,
   // computed here so the model never subtracts it itself (seen live: "roughly
   // 690 GDD short", self-computed).
@@ -518,26 +618,29 @@ async function getDerivedSeries(supabase: any, input: Record<string, unknown>, d
 // gap_gdd is the distance to the nearest band edge: low edge when below,
 // high edge when above, null within. No figure: position "unavailable".
 export type BandPosition = {
-  band_gdd: number[]; vintage: number; as_of: string | null; latest_gdd: number | null; calibrated: boolean;
+  band_gdd: number[]; vintage: number; as_of: string | null; latest_gdd: number | null; calibrated: boolean; provisional: boolean;
   position: "below" | "within" | "above" | "unavailable"; gap_gdd: number | null; statement: string;
 };
 const round1 = (n: number) => Math.round(n * 10) / 10;
 export function harvestBandPosition(latest: { day: string; gdd: number } | null, vintage: number): BandPosition {
   const [lo, hi] = DASHBOARD_GUIDE.harvestBand;
   const gdd = DASHBOARD_GUIDE.panels.find((p) => p.id === "gdd");
-  const calibrated = /calibrated to/.test(gdd?.provenance[String(vintage)]?.real ?? "");
+  const label = gdd?.provenance[String(vintage)]?.real ?? "";
+  const calibrated = /calibrated to/.test(label);
+  // 2026 borrows the 2023/2024 scalar until its own report is out (the GDD label says so).
+  const provisional = /provisionally calibrated/.test(label);
   if (!latest || typeof latest.gdd !== "number" || !Number.isFinite(latest.gdd)) {
-    return { band_gdd: [lo, hi], vintage, as_of: null, latest_gdd: null, calibrated, position: "unavailable", gap_gdd: null,
+    return { band_gdd: [lo, hi], vintage, as_of: null, latest_gdd: null, calibrated, provisional, position: "unavailable", gap_gdd: null,
       statement: `No GDD figure is available for ${vintage}, so its position against the ${lo}-${hi} GDD harvest band is unknown.` };
   }
   const v = round1(latest.gdd), day = String(latest.day).slice(0, 10);
   const position = v < lo ? "below" : v > hi ? "above" : "within";
   const gap = position === "below" ? round1(lo - v) : position === "above" ? round1(v - hi) : null;
-  const cal = calibrated ? "calibrated" : "uncalibrated";
+  const cal = provisional ? "provisionally calibrated" : calibrated ? "calibrated" : "uncalibrated";
   const statement = position === "below" ? `${v} GDD (${cal}) on ${day} is below the ${lo}-${hi} GDD harvest band, ${gap} GDD short of its low end.`
     : position === "above" ? `${v} GDD (${cal}) on ${day} is above the ${lo}-${hi} GDD harvest band, ${gap} GDD past its high end.`
     : `${v} GDD (${cal}) on ${day} is within the ${lo}-${hi} GDD harvest band.`;
-  return { band_gdd: [lo, hi], vintage, as_of: day, latest_gdd: v, calibrated, position, gap_gdd: gap, statement };
+  return { band_gdd: [lo, hi], vintage, as_of: day, latest_gdd: v, calibrated, provisional, position, gap_gdd: gap, statement };
 }
 export const bandPositionNote = (p: BandPosition) =>
   `(harvest_band_position, computed server-side -- quote "statement" (or position and gap_gdd) verbatim; never subtract, project or estimate a gap or a date yourself: ${JSON.stringify(p)})`;
@@ -552,6 +655,46 @@ export async function fetchLatestGdd(supabase: any, vintage: number): Promise<{ 
 }
 
 const DERIVED_LIMIT = 400;
+
+// ── Powdery Mildew Index (pmi_daily(), 20261202120000; docs/POWDERY-MILDEW-INDEX.md) ──
+const PMI_REASON_TEXT: Record<string, string> = {
+  low_below_table: "outside the model's table", low_above_table: "outside the model's table",
+  high_below_table: "outside the model's table", high_above_table: "outside the model's table",
+  blank_cell: "outside the model's table", star_cell: "outside the model's table", not_in_table: "outside the model's table",
+  no_data: "no temperature data",
+};
+type PmiDay = { dmi: number | null; pmi: number | null; reason: string | null; in_season: boolean };
+type PmiInfo = { byDay: Map<string, PmiDay>; start: string | null; stop: string | null; expected: string | null; error: boolean };
+// deno-lint-ignore no-explicit-any
+export function pmiByDay(res: any): PmiInfo {
+  const byDay = new Map<string, PmiDay>();
+  if (!res || res.error || !Array.isArray(res.data)) return { byDay, start: null, stop: null, expected: null, error: true };
+  let start = null, stop = null, expected = null;
+  for (const r of res.data) {
+    const n = (v: unknown) => (v == null ? null : Math.round(Number(v) * 1000) / 1000);
+    byDay.set(String(r.day).slice(0, 10), { dmi: n(r.dmi), pmi: n(r.pmi), reason: r.no_dmi_reason ?? null, in_season: !!r.in_season });
+    start = r.season_start ?? start; stop = r.season_stop ?? stop; expected = r.season_expected_start ?? expected;
+  }
+  return { byDay, start, stop, expected, error: false };
+}
+export function pmiFields(d: PmiDay | undefined): Record<string, unknown> {
+  if (!d) return { pmi: null, dmi: null };
+  const note = d.in_season && d.dmi == null && d.reason ? PMI_REASON_TEXT[d.reason] ?? null : null;
+  return note ? { pmi: d.pmi, dmi: null, dmi_note: note } : { pmi: d.pmi, dmi: d.dmi };
+}
+// deno-lint-ignore no-explicit-any
+export function pmiNote(info: PmiInfo, rows: any[], vintage: number): string {
+  if (info.error) return "(pmi/dmi: not available for this request.)";
+  const season = info.start
+    ? `estimated season ${info.start} to ${info.stop} (estimated from temperature and our first sugar sample, not recorded)`
+    : `season not started; starts about ${info.expected ?? "an unknown date"} (estimated)`;
+  const shown = rows.filter((r) => r.pmi != null);
+  const missing = rows.filter((r) => r.dmi_note === "outside the model's table").length;
+  const span = shown.length
+    ? `pmi ${shown[0].pmi} on ${String(shown[0].day).slice(0, 10)} -> ${shown[shown.length - 1].pmi} on ${String(shown[shown.length - 1].day).slice(0, 10)}`
+    : "no pmi value in these rows";
+  return `(Powdery Mildew Index for vintage ${vintage}, computed server-side -- quote these, never recompute: ${span}; ${season}; ${missing} day(s) in these rows outside the model's table added nothing, so pmi is a minimum. No risk bands.)`;
+}
 
 // GDD is cumulative: report what was gained and per day. The other fields are
 // daily values: mean, min and max with their dates. Computed here so the model
@@ -569,7 +712,8 @@ function derivedChanges(rows: any[], vintage?: number): string | null {
     // The column is gdd_cumulative_calibrated for every vintage, but only
     // vintages with a Grapegrowers report are calibrated (the GDD panel's own
     // label, via the guide); the label says which.
-    parts.push(`GDD (${vintage != null && !harvestBandPosition({ day: "", gdd: 0 }, vintage).calibrated ? "uncalibrated" : "calibrated"}) ${a.gdd_cumulative_calibrated} on ${dayLabel(day(a))} -> ${b.gdd_cumulative_calibrated} on ${dayLabel(day(b))}: +${gained} over ${d} days = +${d > 0 ? Math.round((gained / d) * 10) / 10 : gained}/day`);
+    const bp = vintage != null ? harvestBandPosition({ day: "", gdd: 0 }, vintage) : null;
+    parts.push(`GDD (${bp && !bp.calibrated ? "uncalibrated" : bp?.provisional ? "provisionally calibrated" : "calibrated"}) ${a.gdd_cumulative_calibrated} on ${dayLabel(day(a))} -> ${b.gdd_cumulative_calibrated} on ${dayLabel(day(b))}: +${gained} over ${d} days = +${d > 0 ? Math.round((gained / d) * 10) / 10 : gained}/day`);
   }
   for (const [field, dp] of [["vpd_kpa", 2], ["vpd_peak_kpa", 2], ["dtr_f", 2], ["et0_in", 3]] as const) {
     const vals = rows.filter((r) => r[field] != null);
@@ -604,34 +748,27 @@ async function getAnomalies(supabase: any, input: Record<string, unknown>, dataM
   const p_vintage = vintage ?? current;
   const p_as_of = as_of ?? (p_vintage === current
     ? (current === MOCK_SEASON ? MOCK_NOW : clock().toISOString())
-    : `${p_vintage}-12-31T23:59:59Z`);
+    // A closed vintage is evaluated at its last instant, Oct 31 23:59:59
+    // Pacific (PDT). anomalies_eval() still leaves out the backfilled
+    // off-season hours (winter rules are a separate project).
+    : `${vintageLastDay(p_vintage)}T23:59:59-07:00`);
 
   const { data, error } = await supabase.rpc("anomalies_eval", { p_vintage, p_as_of });
   if (error) return formatErrorForModel(error);
   // deno-lint-ignore no-explicit-any
   let rows = data as any[];
   let filteredNote = "";
-  if (dataMode === "real_only") {
-    const before = rows.length;
-    rows = rows.filter((row) => {
-      const domain = RULE_METRIC_DOMAIN[row.metric_key];
-      return !domain || isDomainReal(domainReality, domain, p_vintage);
-    });
-    if (rows.length < before) {
-      filteredNote = `\n\n(${before - rows.length} rule${before - rows.length === 1 ? "" : "s"} omitted: this account is real-only and that data is simulated for ${p_vintage}.)`;
-    }
-  }
-  // A rule evaluated on simulated data (wind_high today) is kept but marked,
-  // matching the dashboard's "Demonstration · simulated data" tag: only when
-  // domain_reality() says simulated, never on an unknown answer.
-  let demo = 0;
-  rows = rows.map((row) => {
+  // No simulated data: a rule whose metric has no real data for the vintage
+  // does not run (wind_high today: there is no wind data).
+  const before = rows.length;
+  rows = rows.filter((row) => {
     const domain = RULE_METRIC_DOMAIN[row.metric_key];
-    if (!domain || !domainReality.has(domain) || isDomainReal(domainReality, domain, p_vintage)) return row;
-    demo++;
-    return { ...row, data: "DEMONSTRATION: evaluated on simulated data, not a real condition" };
+    return !domain || isDomainReal(domainReality, domain, p_vintage);
   });
-  const demoNote = demo ? `\n\n(${demo} result${demo === 1 ? " is" : "s are"} from simulated data and marked DEMONSTRATION: say so, and never present ${demo === 1 ? "it" : "them"} as a real condition.)` : "";
+  if (rows.length < before) {
+    filteredNote = `\n\n(${before - rows.length} rule result${before - rows.length === 1 ? "" : "s"} not shown: there is no data for ${before - rows.length === 1 ? "its metric" : "their metrics"} in ${p_vintage}, so ${before - rows.length === 1 ? "that rule does" : "those rules do"} not run.)`;
+  }
+  const demoNote = "";
   return { content: JSON.stringify(rows) + filteredNote + demoNote, isError: false };
 }
 
@@ -769,7 +906,7 @@ async function getLotAnalyses(supabase: any, input: Record<string, unknown>): Pr
         const extra = [await reissuePointer(supabase, lot_code ?? lot_name), await vesselPointer(supabase, lot_code, lot_code ? undefined : lot_name)].filter(Boolean);
         return extra.length
           ? `(No InnoVint lot matches ${lot_code ? `lot_code "${lot_code}"` : `lot_name "${lot_name}"`}, and no current ETS sample description or sample number matches it.) ${extra.join(" ")}`
-          : `(No InnoVint lot matches ${lot_code ? `lot_code "${lot_code}"` : `lot_name "${lot_name}"`}, and no ETS Labs sample description or sample number matches it either -- not simulated, genuinely absent in both sources.)`;
+          : `(No InnoVint lot matches ${lot_code ? `lot_code "${lot_code}"` : `lot_name "${lot_name}"`}, and no ETS Labs sample description or sample number matches it either -- the data is not available in either source.)`;
       })());
   }
 
@@ -1095,7 +1232,7 @@ async function getLabourSummary(supabase: any, input: Record<string, unknown>): 
   if (periodMonth) {
     let query = supabase
       .from("labour_actuals_by_month")
-      .select("vintage, period_month, job_category, labor_hours::text, labor_cost::text, expense_cost::text, total_cost::text, cost_per_hour::text")
+      .select("vintage, period_month, job_category, labor_hours::text, labor_cost::text, expense_cost::text, total_cost::text, cost_per_hour::text, piece_rate_tons::text, piece_rate_cost::text")
       .eq("period_month", periodMonth)
       .limit(500);
     if (vintage) query = query.eq("vintage", vintage);
@@ -1124,16 +1261,18 @@ async function getLabourSummary(supabase: any, input: Record<string, unknown>): 
       if (coverageError) return formatErrorForModel(coverageError);
       const rangeNote = cov
         ? ` This vintage's actual coverage is ${cov.first_month === cov.last_month ? monthLabel(cov.first_month) : `${monthLabel(cov.first_month)} through ${monthLabel(cov.last_month)} INCLUSIVE`} (${cov.month_count} of 12 months).`
-        : ` No labour records exist for vintage ${impliedVintage} at all -- not simulated, genuinely absent.`;
+        : ` No labour records exist for vintage ${impliedVintage} at all: the data is not available.`;
       note = `\n\nNo labour records match ${label} specifically${job_category ? ` with job category filter "${job_category}"` : ""}.${rangeNote}`;
     }
-    return { content: labourResult(data ?? [], { vintage: vintage ?? null, period_month: periodMonth, job_category: job_category ?? null }) + note, isError: false };
+    // deno-lint-ignore no-explicit-any
+    const basis = labourBasisNote([...new Set((data ?? []).map((r: any) => Number(r.vintage)))] as number[]);
+    return { content: labourResult(data ?? [], { vintage: vintage ?? null, period_month: periodMonth, job_category: job_category ?? null }) + note + basis, isError: false };
   }
 
   // Vintage path retains its category grain and vintage-wide coverage.
   let query = supabase
     .from("labour_actuals_by_category")
-    .select("vintage, job_category, labor_hours::text, labor_cost::text, expense_cost::text, total_cost::text, cost_per_hour::text")
+    .select("vintage, job_category, labor_hours::text, labor_cost::text, expense_cost::text, total_cost::text, cost_per_hour::text, piece_rate_tons::text, piece_rate_cost::text")
     .limit(500);
   if (vintage) query = query.eq("vintage", vintage);
   if (job_category) query = query.ilike("job_category", `%${job_category}%`);
@@ -1167,8 +1306,8 @@ async function getLabourSummary(supabase: any, input: Record<string, unknown>): 
   }
   const note = coverageNotes.length
     ? `\n\nCoverage: ${coverageNotes.join("; ")}.`
-    : (vintage ? `\n\nNo labour records match vintage ${vintage}${job_category ? ` with job category filter "${job_category}"` : ""} -- not simulated, genuinely absent for this scope.` : "");
-  return { content: labourResult(data ?? [], { vintage: vintage ?? null, period_month: periodMonth, job_category: job_category ?? null }) + note, isError: false };
+    : (vintage ? `\n\nNo labour records match vintage ${vintage}${job_category ? ` with job category filter "${job_category}"` : ""} -- the data is not available for this scope.` : "");
+  return { content: labourResult(data ?? [], { vintage: vintage ?? null, period_month: periodMonth, job_category: job_category ?? null }) + note + labourBasisNote(vintagesInResult.map(Number)), isError: false };
 }
 
 // Same day-precision-matters reasoning as monthLabel() above, one level
@@ -1263,7 +1402,7 @@ async function getBerryMaturity(supabase: any, input: Record<string, unknown>): 
       const otherTypes = [...new Set((allSamples as any[]).filter((s) => s.vintage === v && s.sample_type in SAMPLE_TYPE_LABEL).map((s) => s.sample_type))];
       coverageLines.push(
         otherTypes.length === 0
-          ? `${v}: no berry sampling of any kind -- genuinely absent, not simulated.`
+          ? `${v}: no berry sampling of any kind -- the data is not available.`
           : `${v}: no maturity/ripening panel -- that vintage's only berry sampling was ${otherTypes.map((t) => SAMPLE_TYPE_LABEL[t as string] ?? t).join(" and ")} (see get_smoke_markers), not brix/pH/TA ripening tracking.`,
       );
       continue;
@@ -1414,7 +1553,7 @@ async function getSmokeMarkers(supabase: any, input: Record<string, unknown>): P
     // deno-lint-ignore no-explicit-any
     const smokeSamples = (allSamples as any[]).filter((s) => s.vintage === v && (s.sample_type === "berry_smoke" || s.sample_type === "trial_ferment"));
     if (smokeSamples.length === 0) {
-      coverageLines.push(`${v}: no vineyard-side smoke-taint screening on file -- genuinely absent, not simulated.`);
+      coverageLines.push(`${v}: no vineyard-side smoke-taint screening on file -- the data is not available.`);
       continue;
     }
     const parts = smokeSamples.map((s) =>
@@ -1588,7 +1727,7 @@ async function getWineLabResults(supabase: any, input: Record<string, unknown>):
     }
     notes.push(pointers.length
       ? `(No ETS winery sample matches ${searched || "this search"}. ${pointers.join(". ")}. Do this before asking the user.)`
-      : `(No winery samples match this search${searched ? ` for ${searched}` : ""}, and no ETS vineyard sample or InnoVint lot matches it either -- not simulated, genuinely absent for this scope.)`);
+      : `(No winery samples match this search${searched ? ` for ${searched}` : ""}, and no ETS vineyard sample or InnoVint lot matches it either -- the data is not available for this scope.)`);
   } else {
     const lines = [...byDescription.entries()].map(([desc, d]) => {
       const sorted = [...new Set(d.dates)].sort();

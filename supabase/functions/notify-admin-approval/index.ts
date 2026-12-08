@@ -4,9 +4,34 @@
 import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 
-// Called by the user_profiles UPDATE Database Webhook (dashboard-configured,
-// filtered to confirmed_at is not null). Server-to-server only -- auth is
-// restricted to the secret key, never publishable.
+// Called by the notify_admin_approval trigger on user_profiles (pg_net, the
+// Vault-held secret key) when an account confirms its email. Server-to-server
+// only -- auth is restricted to the secret key, never publishable.
+//
+// A notice only (docs/SECURITY.md, "Sign-up: customer by default"): the
+// account is already an approved customer, so there is nothing to approve
+// and no approve/reject link. The name comes from sign-up metadata the user
+// typed, so everything interpolated into the HTML is escaped.
+const USER_MANAGEMENT_URL = "https://telemetry.marsestates.com/?view=users";
+
+const escapeHtml = (s: string) =>
+  s.replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!);
+
+// deno-lint-ignore no-explicit-any
+export function signupNotice(record: any, email: string) {
+  const name = [record?.first_name, record?.last_name].filter((x) => typeof x === "string" && x.trim()).join(" ").trim();
+  const at = new Date(record?.confirmed_at ?? Date.now());
+  const when = at.toLocaleString("en-US", { timeZone: "America/Los_Angeles", dateStyle: "medium", timeStyle: "short" }) + " Pacific";
+  return {
+    subject: `New sign-up: ${name ? `${name} (${email})` : email}`,
+    html:
+      `<p>Someone signed up for Mars Telemetry and confirmed their email. They now have customer access.</p>` +
+      `<p>${name ? `Name: <strong>${escapeHtml(name)}</strong><br>` : ""}Email: <strong>${escapeHtml(email)}</strong><br>` +
+      `Confirmed: ${escapeHtml(when)}</p>` +
+      `<p><a href="${USER_MANAGEMENT_URL}">Open User Management</a> to change their role or block the account.</p>`,
+  };
+}
+
 export default {
   fetch: withSupabase({
     // "secret:*": any of the project's secret keys. Bare "secret" accepts only
@@ -31,8 +56,7 @@ export default {
       }
       // Service accounts (scripts/service-accounts.mjs) are created confirmed
       // through the Admin API, so they hit this same transition -- but nobody
-      // signed up and there's nothing to approve (the script approves them
-      // itself). account_type is set at INSERT from app_metadata and can't
+      // signed up. account_type is set at INSERT from app_metadata and can't
       // change afterwards (migration 20260926180000), so the payload's value
       // is authoritative.
       if (record?.account_type === "service") {
@@ -51,11 +75,6 @@ export default {
       const resendApiKey = Deno.env.get("RESEND_API_KEY");
       const adminEmail = Deno.env.get("ADMIN_NOTIFY_EMAIL");
       const fromEmail = Deno.env.get("RESEND_FROM_EMAIL");
-      // TODO: currently set to http://localhost:3000/index.html for local
-      // testing -- no real deployed URL yet. Update this secret
-      // (supabase secrets set APPROVAL_QUEUE_URL=...) once one exists, or
-      // approval emails will link to a dead local address.
-      const approvalQueueUrl = Deno.env.get("APPROVAL_QUEUE_URL");
 
       if (!resendApiKey || !adminEmail || !fromEmail) {
         console.error("notify-admin-approval: missing RESEND_API_KEY, ADMIN_NOTIFY_EMAIL, or RESEND_FROM_EMAIL secret");
@@ -68,14 +87,7 @@ export default {
           Authorization: `Bearer ${resendApiKey}`,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({
-          from: fromEmail,
-          to: adminEmail,
-          subject: `New account pending approval: ${newUserEmail}`,
-          html:
-            `<p><strong>${newUserEmail}</strong> confirmed their email and is waiting for approval.</p>` +
-            (approvalQueueUrl ? `<p><a href="${approvalQueueUrl}">Open the approval queue</a></p>` : ""),
-        }),
+        body: JSON.stringify({ from: fromEmail, to: adminEmail, ...signupNotice(record, newUserEmail) }),
       });
 
       if (!resendResp.ok) {

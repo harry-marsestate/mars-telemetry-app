@@ -1,0 +1,10 @@
+{
+  "routes": [
+    { "src": "/og/.+-v[0-9]+\\.png", "headers": { "cache-control": "public, max-age=31536000, immutable" }, "continue": true },
+    { "src": "/amber/?", "status": 307, "headers": { "Location": "/" } },
+    { "src": "/index.html", "status": 307, "headers": { "Location": "/" } },
+    { "src": "/terms/?", "dest": "/terms/index.html" },
+    { "src": "/privacy/?", "dest": "/privacy/index.html" },
+    { "src": "/", "dest": "/amber/index.html" }
+  ]
+}

@@ -218,7 +218,10 @@ export function createMcpHandler(deps: McpDeps): (req: Request) => Promise<Respo
           // RLS-scoped identity, with the same fail-open-to-'all' default.
           const { data: dataModeResult, error: dataModeErr } = await client.rpc("current_data_mode");
           if (dataModeErr) console.error("mcp: could not resolve caller data_mode", dataModeErr.message);
-          const dataMode = dataModeResult || "all";
+          // No simulated data for anyone (2026-11-18): real-only whatever the
+          // key owner's stored data_mode says (kept for reversibility).
+          void dataModeResult;
+          const dataMode = "real_only";
           const domainReality = await deps.fetchDomainReality(client);
           return await deps.runTool(client, name, args as Record<string, unknown>, dataMode, domainReality);
         });

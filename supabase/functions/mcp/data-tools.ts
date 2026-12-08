@@ -24,7 +24,7 @@
 // The text content is runTool()'s output byte for byte plus one appended
 // "[gateway]" line; the tags and counts are also in MCP structuredContent.
 // Parity tests compare the text minus that line against the chat path.
-import { currentToolVintage, type DomainReality, type ToolResult, vesselFilters } from "../chat/tools.ts";
+import { currentToolVintage, derivedSeriesDates, type DomainReality, type ToolResult, vesselFilters } from "../chat/tools.ts";
 import { resolveDateBounds } from "../chat/query-rules.ts";
 
 export const DATA_TOOLS: readonly string[] = ["get_series", "get_derived_series", "get_anomalies", "get_vessels"];
@@ -40,7 +40,7 @@ export const RULE_METRIC_DOMAIN: Readonly<Record<string, string>> = {
   vpd: "vpd_kpa", vpd_peak: "vpd_peak_kpa", wind_speed: "wind_speed",
   gdd: "gdd_cumulative_calibrated", et0: "et0_in",
 };
-const DERIVED_FIELDS = ["gdd_cumulative_calibrated", "dtr_f", "vpd_kpa", "vpd_peak_kpa", "et0_in"];
+const DERIVED_FIELDS = ["gdd_cumulative_calibrated", "dtr_f", "vpd_kpa", "vpd_peak_kpa", "et0_in", "pmi", "dmi"];
 
 export const GATEWAY_NOTE_PREFIX = "\n\n[gateway] ";
 
@@ -112,7 +112,8 @@ async function totalCount(name: string, input: Record<string, unknown>, returned
   if (name === "get_derived_series") {
     const where = ["vintage = $1"];
     const params: unknown[] = [String(input.vintage)];
-    const b = resolveDateBounds("day", input.start_date, input.end_date, "wallclock");
+    const d = derivedSeriesDates(input); // the same default window the tool uses
+    const b = resolveDateBounds("day", d.start_date, d.end_date, "wallclock");
     if (b.gte) { params.push(b.gte); where.push(`day >= $${params.length}`); }
     if (b.lt) { params.push(b.lt); where.push(`day < $${params.length}`); }
     if (b.lte) { params.push(b.lte); where.push(`day <= $${params.length}`); }
@@ -145,12 +146,12 @@ export async function runDataTool(
   if (!split) return { content: "The gateway could not read this tool's result.", isError: true };
 
   // deno-lint-ignore no-explicit-any
-  const blocked = split.json && !Array.isArray(split.json) && (split.json as any).real_only_mode_blocked === true;
+  const blocked = split.json && !Array.isArray(split.json) && (split.json as any).data_not_available === true;
   if (blocked) {
     return {
-      content: `${result.content}${GATEWAY_NOTE_PREFIX}withheld whole by real-only mode; total_count: 0 (0 returned).`,
+      content: `${result.content}${GATEWAY_NOTE_PREFIX}no data available; total_count: 0 (0 returned).`,
       isError: false,
-      structuredContent: { tool: name, rows: [], returned_count: 0, total_count: 0, truncated: false, real_only_mode_blocked: true },
+      structuredContent: { tool: name, rows: [], returned_count: 0, total_count: 0, truncated: false, data_not_available: true },
     };
   }
   if (!Array.isArray(split.json)) return { content: "The gateway could not read this tool's result.", isError: true };

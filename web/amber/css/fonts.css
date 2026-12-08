@@ -1,0 +1,6 @@
+/* The mockup's fonts (IBM Plex Mono 400/500/600, Space Grotesk 400-700), self-hosted.
+   Replaces the mockup's Google Fonts @import; same files, same faces. */
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 400; font-display: swap; src: url(/amber/fonts/ibm-plex-mono-400.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 500; font-display: swap; src: url(/amber/fonts/ibm-plex-mono-500.woff2) format('woff2'); }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url(/amber/fonts/ibm-plex-mono-600.woff2) format('woff2'); }
+@font-face { font-family: 'Space Grotesk'; font-style: normal; font-weight: 300 700; font-display: swap; src: url(/amber/fonts/space-grotesk-var.woff2) format('woff2'); }

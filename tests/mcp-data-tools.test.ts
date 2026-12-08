@@ -13,7 +13,7 @@ const reality: DomainReality = new Map([
   ["air_temp", new Set([2023, 2024, 2025, 2026])],
   ["humidity", new Set([2024])],
   ["vessels", new Set([2026])],
-  ...["gdd_cumulative_calibrated", "dtr_f", "vpd_kpa", "vpd_peak_kpa", "et0_in"].map((d) => [d, new Set([2024])] as [string, Set<number>]),
+  ...["gdd_cumulative_calibrated", "dtr_f", "vpd_kpa", "vpd_peak_kpa", "et0_in", "pmi", "dmi"].map((d) => [d, new Set([2024])] as [string, Set<number>]),
 ]);
 const ok = (v: unknown, notes = "") => () => Promise.resolve({ content: JSON.stringify(v) + notes, isError: false });
 const noCount = () => Promise.reject(new Error("count must not run"));
@@ -56,7 +56,7 @@ Deno.test("get_series rows tagged by metric and year; text is runTool's byte for
   assertEquals((v.structuredContent as { rows: { data_status: string }[] }).rows.map((x) => x.data_status), ["real", "real"]);
 });
 
-Deno.test("real_only: any row classified mock is refused (fail closed); chat's own block passes through as zero rows", async () => {
+Deno.test("real_only: any row classified mock is refused (fail closed); chat's no-data result passes through as zero rows", async () => {
   const rows = [{ t: "2022-06-01T00:00:00Z", v: 1 }];
   const r = await runDataTool("get_series", { metric: "air_temp" }, ok(rows), { dataMode: "real_only", reality, count: noCount });
   assertEquals(r.isError, true);
@@ -69,10 +69,11 @@ Deno.test("real_only: any row classified mock is refused (fail closed); chat's o
   assertMatch(ua.content, /unclassified/);
   assert(!r.content.includes('"v"'), "no data in the refusal");
 
-  const blocked = { real_only_mode_blocked: true, message: "withheld" };
+  const blocked = { data_not_available: true, message: "No data available: wind_speed for vintage 2024." };
   const b = await runDataTool("get_derived_series", { vintage: 2022 }, ok(blocked), { dataMode: "real_only", reality, count: noCount });
   assertEquals(b.isError, false);
-  assertEquals((b.structuredContent as { total_count: number; real_only_mode_blocked: boolean }).real_only_mode_blocked, true);
+  assertEquals((b.structuredContent as { total_count: number; data_not_available: boolean }).data_not_available, true);
+  assertMatch(b.content, /no data available; total_count: 0/);
 });
 
 Deno.test("get_anomalies tags each hit by its rule's domain; unmapped metric or unknown domain is tagged unknown", async () => {

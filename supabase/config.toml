@@ -39,6 +39,12 @@ verify_jwt = false
 import_map = "./functions/ingest-climate-2026/deno.json"
 entrypoint = "./functions/ingest-climate-2026/index.ts"
 
+[functions.ingest-picovale]
+enabled = true
+verify_jwt = false
+import_map = "./functions/ingest-picovale/deno.json"
+entrypoint = "./functions/ingest-picovale/index.ts"
+
 [functions.ingest-innovint]
 enabled = true
 verify_jwt = false
@@ -51,6 +57,12 @@ verify_jwt = false
 import_map = "./functions/ingest-ets-report/deno.json"
 entrypoint = "./functions/ingest-ets-report/index.ts"
 
+[functions.ingest-labour-invoices]
+enabled = true
+verify_jwt = false
+import_map = "./functions/ingest-labour-invoices/deno.json"
+entrypoint = "./functions/ingest-labour-invoices/index.ts"
+
 [functions.mcp]
 enabled = true
 verify_jwt = false
@@ -62,3 +74,27 @@ enabled = true
 verify_jwt = false
 import_map = "./functions/health-probe/deno.json"
 entrypoint = "./functions/health-probe/index.ts"
+
+[functions.offset-sync]
+enabled = true
+verify_jwt = false
+import_map = "./functions/offset-sync/deno.json"
+entrypoint = "./functions/offset-sync/index.ts"
+
+[functions.mailing-list-signin]
+enabled = true
+verify_jwt = false
+import_map = "./functions/mailing-list-signin/deno.json"
+entrypoint = "./functions/mailing-list-signin/index.ts"
+
+[functions.ingest-marsestates-site]
+enabled = true
+verify_jwt = false
+import_map = "./functions/ingest-marsestates-site/deno.json"
+entrypoint = "./functions/ingest-marsestates-site/index.ts"
+
+[functions.feedback-digest]
+enabled = true
+verify_jwt = false
+import_map = "./functions/feedback-digest/deno.json"
+entrypoint = "./functions/feedback-digest/index.ts"

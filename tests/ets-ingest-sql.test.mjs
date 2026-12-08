@@ -1,6 +1,6 @@
 // Offline tests for supabase/migrations/20261006120000_ets_report_ingest.sql on
 // PGlite: the key check, validation/quarantine, idempotent upserts into the
-// CSV path's own tables, the harvest-year vintage, and that no API role gains
+// CSV path's own tables, the calendar-year vintage, and that no API role gains
 // any access it did not have.
 //
 //   (cd scripts && npm install) && node --test tests/ets-ingest-sql.test.mjs
@@ -67,7 +67,8 @@ before(async () => {
   // The CSV path's tables and RLS exactly as the migrations made them.
   await db.exec(between(ets, "create table lab_samples (", "-- ── berry_maturity_by_block"));
   await db.exec(between(winery, "alter table lab_samples drop constraint", "-- ── Reconciliation"));
-  await db.exec(between(migration("20260930100000_harvest_year_vintage.sql"), "create function public.harvest_vintage", "create or replace view"));
+  // The live vintage rule: Nov 1 - Oct 31 (20261118130000).
+  await db.exec(between(migration("20261118130000_vintage_nov_oct.sql"), "create or replace function public.vintage_of_date", "-- ── 2. Re-stamp"));
   await db.exec(migration("20260930020000_system_health.sql"));
   await db.exec(migration("20261006120000_ets_report_ingest.sql"));
   // Two CSV-ingested rows the PDF path must never overwrite.
@@ -135,7 +136,7 @@ test("malformed payloads: 400 and nothing written", async () => {
   assert.equal((await q("select count(*)::int n from ets_report_samples")).rows[0].n, 0);
 });
 
-test("a valid report writes the CSV path's rows: block from the description, harvest-year vintage, censored values", async () => {
+test("a valid report writes the CSV path's rows: block from the description, calendar-year vintage, censored values", async () => {
   const p = maturity();
   p.analytes.push({ name: "L-malic acid", value: "< 0.5", unit: "g/L", analysis_date: "2026-09-29" });
   const r = await apply(p);
@@ -251,12 +252,30 @@ test("sample-level refusals quarantine every analyte and write nothing", async (
   assert.deepEqual([csv.v, csv.source_file], ["25.6", "ETSLabsReport_09_24_2026.csv"]);
 });
 
-test("block given explicitly as 'B3' / 'Block 3' / '3' for an unmapped name; harvest-year vintage rolls over on Nov 1", async () => {
+test("block given explicitly as 'B3' / 'Block 3' / '3' for an unmapped name; a berry sample's vintage follows its date (Nov 1 rolls over, Jan 1 doesn't)", async () => {
   const r = await apply(maturity({ sample_id: "611020001", report_no: "R10", sample_name: "Late pick B3", block: "Block 3", sample_date: "2026-11-02" }));
   assert.equal(r.http_status, 200, JSON.stringify(r));
   assert.deepEqual([r.sample.block_id, r.sample.vintage], ["B3", 2027]);
+  const r3 = await apply(maturity({ sample_id: "701010001", report_no: "R12", sample_name: "Late pick B3", block: "B3", sample_date: "2027-01-01" }));
+  assert.deepEqual([r3.sample.block_id, r3.sample.vintage], ["B3", 2027]);
   const r2 = await apply(maturity({ sample_id: "610310001", report_no: "R11", sample_name: "Late pick B3", block: "3", sample_date: "2026-10-31" }));
   assert.deepEqual([r2.sample.block_id, r2.sample.vintage], ["B3", 2026]);
+});
+
+test("a December wine sample sent to the API is refused: winery analytes are not accepted, so no row is stamped with a date-rule vintage", async () => {
+  const before = (await q("select count(*)::int n, coalesce(sum(vintage), 0)::int v from lab_samples")).rows[0];
+  const r = await apply(maturity({
+    sample_id: "612150002", report_no: "R20", sample_name: "MA25CH", block: "B1", sample_date: "2026-12-15",
+    analytes: [
+      { name: "ethanol at 20C", value: 13.9, unit: "% vol", analysis_date: "2026-12-15" },
+      { name: "free SO2", value: 28, unit: "mg/L", analysis_date: "2026-12-15" },
+      { name: "volatile acidity", value: 0.42, unit: "g/L", analysis_date: "2026-12-15" },
+    ],
+  }));
+  assert.equal(r.written, 0, JSON.stringify(r));
+  assert.ok(r.rows.every((x) => x.status === "quarantined" && /unknown analyte/.test(x.reason)), JSON.stringify(r.rows));
+  assert.equal((await q("select count(*)::int n from lab_samples where lab_sample_no = '612150002'")).rows[0].n, 0);
+  assert.deepEqual((await q("select count(*)::int n, coalesce(sum(vintage), 0)::int v from lab_samples")).rows[0], before);
 });
 
 test("RLS/grants: API roles cannot write any ETS table or call the functions; only service_role can call", async () => {

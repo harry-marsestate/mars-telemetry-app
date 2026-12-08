@@ -9,6 +9,7 @@ for why: labour line items have no natural unique combination of fields.
 
 from __future__ import annotations
 
+import datetime
 import os
 
 import psycopg2
@@ -19,7 +20,11 @@ _COLUMNS = [
     "task", "task_code", "role", "role_code", "hours", "rate_per_hour", "amount_usd",
     "entry_kind", "expense_vendor", "expense_memo", "expense_account", "expense_date",
     "source_system", "source_file", "source_row_id",
+    # Added by 20261026120000; the 2023/2024 parsers don't emit them (NULL).
+    "piece_rate_tons", "piece_rate_per_ton", "notes",
 ]
+
+_FEE_COLUMNS = ["invoice_number", "vendor", "property", "invoice_date", "fee_kind", "amount", "source_file"]
 
 
 def get_connection():
@@ -39,8 +44,47 @@ def upsert_labour_actuals(conn, rows: list[dict]) -> int:
             on conflict (source_file, source_row_id) do update set
                 {set_clause}
             """,
-            [tuple(r[c] for c in _COLUMNS) for r in rows],
+            [tuple(r.get(c) for c in _COLUMNS) for r in rows],
         )
+    conn.commit()
+    return len(rows)
+
+
+def _literal(v) -> str:
+    """SQL literal with the same values psycopg2 would bind (floats via repr,
+    so unrounded expense amounts are stored exactly as in July/August)."""
+    if v is None:
+        return "null"
+    if isinstance(v, bool):
+        return "true" if v else "false"
+    if isinstance(v, (int, float)):
+        return repr(v)
+    if isinstance(v, (datetime.date, datetime.datetime)):
+        v = v.isoformat()
+    return "'" + str(v).replace("'", "''") + "'"
+
+
+def _upsert_sql(table: str, columns: list[str], key: list[str], rows: list[dict]) -> str:
+    set_clause = ",\n  ".join(f"{c} = excluded.{c}" for c in columns if c not in key)
+    values = ",\n".join("(" + ", ".join(_literal(r.get(c)) for c in columns) + ")" for r in rows)
+    return (f"insert into {table} ({', '.join(columns)})\nvalues\n{values}\n"
+            f"on conflict ({', '.join(key)}) do update set\n  {set_clause};\n")
+
+
+def labour_actuals_upsert_sql(rows: list[dict]) -> str:
+    """The same upsert as upsert_labour_actuals, as one SQL statement, for
+    applying through the linked Supabase CLI (`supabase db query --linked -f`)
+    when no DATABASE_URL is used."""
+    return _upsert_sql("labour_actuals", _COLUMNS, ["source_file", "source_row_id"], rows)
+
+
+def labour_invoice_fees_upsert_sql(rows: list[dict]) -> str:
+    return _upsert_sql("labour_invoice_fees", _FEE_COLUMNS, ["invoice_number"], rows)
+
+
+def upsert_labour_invoice_fees(conn, rows: list[dict]) -> int:
+    with conn.cursor() as cur:
+        cur.execute(labour_invoice_fees_upsert_sql(rows))
     conn.commit()
     return len(rows)
 

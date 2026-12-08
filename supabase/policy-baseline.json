@@ -1,0 +1,302 @@
+{
+  "public.anomaly_thresholds.anomaly_thresholds_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260806120400_anomaly_thresholds_rls.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.berry_volume_histogram.berry_volume_histogram_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920120000_ets_berry_ingestion.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.block_innovint_map.block_innovint_map_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260830000000_block_innovint_map_and_harvest_receipts.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.block_lots.block_lots_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920160000_block_lots_grants.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.blocks.blocks_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260806034517_rls_policies.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.chat_claim_flags.chat_claim_flags_insert_own": {
+    "cmd": "insert",
+    "roles": "authenticated",
+    "from": "20261024120000_jev_chat_metrics.sql",
+    "fingerprint": "6b081723af012ad3"
+  },
+  "public.chat_claim_flags.chat_claim_flags_operator_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261024120000_jev_chat_metrics.sql",
+    "fingerprint": "546f6ec1d1e6cd03"
+  },
+  "public.chat_events.chat_events_insert_own": {
+    "cmd": "insert",
+    "roles": "authenticated",
+    "from": "20261012120000_chat_events.sql",
+    "fingerprint": "cb17f4090e0dabc7"
+  },
+  "public.chat_events.chat_events_operator_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261012120000_chat_events.sql",
+    "fingerprint": "546f6ec1d1e6cd03"
+  },
+  "public.chat_tool_metrics.chat_tool_metrics_insert_own": {
+    "cmd": "insert",
+    "roles": "authenticated",
+    "from": "20261024120000_jev_chat_metrics.sql",
+    "fingerprint": "b8edd3fdb97dbae5"
+  },
+  "public.chat_tool_metrics.chat_tool_metrics_operator_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261024120000_jev_chat_metrics.sql",
+    "fingerprint": "546f6ec1d1e6cd03"
+  },
+  "public.chat_turn_metrics.chat_turn_metrics_insert_own": {
+    "cmd": "insert",
+    "roles": "authenticated",
+    "from": "20261024120000_jev_chat_metrics.sql",
+    "fingerprint": "b8edd3fdb97dbae5"
+  },
+  "public.chat_turn_metrics.chat_turn_metrics_operator_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261024120000_jev_chat_metrics.sql",
+    "fingerprint": "546f6ec1d1e6cd03"
+  },
+  "public.customer_block_access.customer_block_access_admin_insert": {
+    "cmd": "insert",
+    "roles": "public",
+    "from": "20260930035000_customer_block_access_admin_insert.sql",
+    "fingerprint": "b4fc21b9fc4152ad"
+  },
+  "public.customer_block_access.customer_block_access_admin_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260810215107_customer_block_access_admin_read.sql",
+    "fingerprint": "ffe7c39eb0e48798"
+  },
+  "public.daily_weather.daily_weather_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260926130000_daily_weather_read_restore.sql",
+    "fingerprint": "79e2a5dc0af55ebe"
+  },
+  "public.ets_analyte_bridge.ets_analyte_bridge_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920180000_ets_winery_ingestion.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.ets_ingest_quarantine.ets_ingest_quarantine_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20261006120000_ets_report_ingest.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.ets_lot_bridge.ets_lot_bridge_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920180000_ets_winery_ingestion.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.ets_report_samples.ets_report_samples_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20261006120000_ets_report_ingest.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.harvest_receipts_excluded.harvest_receipts_excluded_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920170000_harvest_receipts_exclusion.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.harvest_receipts.harvest_receipts_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261127120000_winery_customer_read.sql",
+    "fingerprint": "aee18fae98ca6ddf"
+  },
+  "public.innovint_sync_status.innovint_sync_status_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260916120000_innovint_sync_status.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.insights.insights_customer_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20261001130000_insights_customer_read.sql",
+    "fingerprint": "d5de4632df2dd96b"
+  },
+  "public.insights.insights_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260902204629_insights_engine.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.lab_results.lab_results_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920120000_ets_berry_ingestion.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.lab_samples.lab_samples_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920120000_ets_berry_ingestion.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.labour_actuals.labour_actuals_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260914120000_labour_actuals.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.labour_invoice_fees.labour_invoice_fees_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20261026120000_labour_piece_rate_and_invoice_fees.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.legal_documents.legal_documents_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261127120100_legal_consent.sql + 20261128120000_legal_documents_no_anon.sql",
+    "fingerprint": "68a779b0ba15c1aa"
+  },
+  "public.lot_analyses.lot_analyses_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260811215238_lot_analyses_vessels.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.lot_canonical_map.lot_canonical_map_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260920150000_lot_canonical_map.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.metric_derivation.metric_derivation_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260902204629_insights_engine.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.metric_registry.metric_registry_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260806034517_rls_policies.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.pmi_dmi_table.pmi_dmi_table_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20261202120000_powdery_mildew_index.sql",
+    "fingerprint": "20c51ad940e02a3c"
+  },
+  "public.pmi_season_dates.pmi_season_dates_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20261202120000_powdery_mildew_index.sql",
+    "fingerprint": "20c51ad940e02a3c"
+  },
+  "public.real_data_sources.real_data_sources_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260826000001_real_data_sources_lookup.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.sensor_readings.sensor_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260830000006_sensor_read_rls_perf.sql",
+    "fingerprint": "b9912c4283775487"
+  },
+  "public.user_consents.user_consents_insert_own": {
+    "cmd": "insert",
+    "roles": "authenticated",
+    "from": "20261127120100_legal_consent.sql",
+    "fingerprint": "b8edd3fdb97dbae5"
+  },
+  "public.user_consents.user_consents_read_own": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261127120100_legal_consent.sql",
+    "fingerprint": "b902a7db2076b4a9"
+  },
+  "public.user_feedback.user_feedback_insert_own": {
+    "cmd": "insert",
+    "roles": "authenticated",
+    "from": "20261126120000_user_feedback.sql",
+    "fingerprint": "cb17f4090e0dabc7"
+  },
+  "public.user_feedback.user_feedback_read_own": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261126120000_user_feedback.sql",
+    "fingerprint": "b902a7db2076b4a9"
+  },
+  "public.user_profiles.admin_manages_profiles": {
+    "cmd": "update",
+    "roles": "public",
+    "from": "20260810164048_admin_manages_profiles.sql",
+    "fingerprint": "d9be3a4d42945238"
+  },
+  "public.user_profiles.admin_reads_all_profiles": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260810164048_admin_manages_profiles.sql",
+    "fingerprint": "ffe7c39eb0e48798"
+  },
+  "public.user_profiles.own_profile_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260810163153_user_profiles_policies.sql",
+    "fingerprint": "9a92d0688cd7a29b"
+  },
+  "public.vessels.vessels_customer_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261127120000_winery_customer_read.sql",
+    "fingerprint": "22811e7248f64b15"
+  },
+  "public.vessels.vessels_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260811215238_lot_analyses_vessels.sql",
+    "fingerprint": "4cb3a6ca3c311c38"
+  },
+  "public.vintage_climate_calibration.vintage_climate_calibration_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260824000000_climate_calibration_schema.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  },
+  "public.vintage_production_notes.vintage_production_notes_read": {
+    "cmd": "select",
+    "roles": "authenticated",
+    "from": "20261130120000_vintage_production_notes.sql",
+    "fingerprint": "6e94f4d353eb2465"
+  },
+  "public.vintages.vintages_read": {
+    "cmd": "select",
+    "roles": "public",
+    "from": "20260806034517_rls_policies.sql",
+    "fingerprint": "245eab6c3fa4de75"
+  }
+}

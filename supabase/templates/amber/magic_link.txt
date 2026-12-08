@@ -1,0 +1,21 @@
+Mars Telemetry
+
+Mars Estate · Howell Mountain
+
+Sign in / One-time code
+
+Your sign-in code
+
+You asked to sign in to Mars Telemetry, the private vineyard data dashboard for Mars Estate, Howell Mountain. Enter this code on the sign-in page:
+
+Sign-in code
+
+{{ .Token }}
+
+It expires in 15 minutes and works once.
+
+If you didn't ask for this, you can ignore this email.
+
+[TELEMETRY.MARSESTATES.COM](https://telemetry.marsestates.com)
+
+Sent to {{ .Email }} because of a request on Mars Telemetry.

@@ -209,15 +209,17 @@ test('a provenance word fixed on the retry is written; vetoes are never checked'
 });
 
 test('provenanceWord: case-insensitive, plurals, the shared list', () => {
-  assert.deepEqual(PROVENANCE_WORDS, ['probe', 'sensor', 'weather station']);
+  assert.deepEqual(PROVENANCE_WORDS, ['probe', 'sensor', 'weather station', 'Open-Meteo', 'ECMWF', 'ERA5', 'Picovale']);
   assert.equal(provenanceWord('SENSORS on the block'), 'sensor');
   assert.equal(provenanceWord('soil probes'), 'probe');
   assert.equal(provenanceWord('a Weather Station'), 'weather station');
-  assert.equal(provenanceWord('modelled ECMWF and ERA5-Land data; sensible timing'), null);
+  assert.equal(provenanceWord('modelled weather and soil data; sensible timing'), null);
+  assert.equal(provenanceWord('The soil moisture here is ERA5-Land model output'), 'ERA5');
+  assert.equal(provenanceWord('from Open-Meteo'), 'Open-Meteo');
 });
 
 test('the prompt carries the provenance sentence', () => {
-  assert.ok(SYSTEM_PROMPT.includes('Climate and soil inputs are modelled estate-wide data (ECMWF weather, ERA5-Land soil), not on-site sensors, so never describe them as probes, sensors, stations or measurements taken at the estate.'));
+  assert.ok(SYSTEM_PROMPT.includes('Climate and soil inputs are modelled estate-wide data (a weather model and a soil model), not on-site sensors, so never describe them as probes, sensors, stations or measurements taken at the estate. Never name a data vendor or model provider.'));
 });
 
 // ── first-attempt reasons are logged (2026-10-19) ─────────────────────────

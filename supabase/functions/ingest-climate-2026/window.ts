@@ -1,6 +1,6 @@
-// Vintage = harvest year from Nov 1 Pacific: the shared definition (re-exported).
-import { harvestVintage, VINTAGE_START_MONTH } from "../_shared/vintage.ts";
-export { harvestVintage, VINTAGE_START_MONTH };
+// Vintage = Nov 1 - Oct 31 (Pacific): the shared definition (re-exported).
+import { harvestVintage, vintageLastDay, vintageOfDate } from "../_shared/vintage.ts";
+export { harvestVintage, vintageOfDate };
 
 // Upsert/refresh window limits for ingest-climate-2026. Pure functions so
 // they can be tested without a deployed function.
@@ -123,31 +123,17 @@ export function isEndDateOutOfRange(status: number, body: string): boolean {
   return status === 400 && /end_date/.test(body) && /out of allowed range/.test(body);
 }
 
-// Calendar year of an instant in America/Los_Angeles -- the vintage an hour
-// belongs to. The VINTAGE guard in index.ts refuses to write an hour whose
-// Pacific year isn't the job's hard-coded VINTAGE (docs/SECURITY.md tracked
-// item: VINTAGE = 2026 must change before 2027).
-// The vintage of a Pacific calendar date (YYYY-MM-DD).
-export function vintageOfPacificDate(date: string): number {
-  const [y, m] = date.split("-").map(Number);
-  return m >= VINTAGE_START_MONTH ? y + 1 : y;
-}
-
 // [start, end] (Pacific dates, inclusive) split at vintage boundaries, for
 // refresh_daily_weather_range(vintage, start, end) -- one call per vintage.
 export function vintageRanges(start: string, end: string): { vintage: number; start: string; end: string }[] {
   const out: { vintage: number; start: string; end: string }[] = [];
   let s = start;
   while (s <= end) {
-    const v = vintageOfPacificDate(s);
-    const lastDay = `${v}-10-31`; // a vintage ends Oct 31 of its harvest year
+    const v = vintageOfDate(s);
+    const lastDay = vintageLastDay(v); // a vintage ends Oct 31
     const e = lastDay < end ? lastDay : end;
     out.push({ vintage: v, start: s, end: e });
     s = addDays(e, 1);
   }
   return out;
-}
-
-export function pacificYear(ms: number): number {
-  return Number(new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric" }).format(new Date(ms)));
 }

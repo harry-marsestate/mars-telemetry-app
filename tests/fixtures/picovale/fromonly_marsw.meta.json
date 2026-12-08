@@ -1,0 +1,23 @@
+{
+ "label": "fromonly_marsw",
+ "namekey": "marsw",
+ "from": "10/01/26",
+ "to": null,
+ "status": 200,
+ "latency_ms": 407,
+ "bytes": 1202,
+ "headers": {
+  "Cache-Control": "private",
+  "Content-Type": "text/xml;charset=UTF-8",
+  "Server": "Microsoft-IIS/10.0",
+  "Return-Format": "wddx",
+  "X-AspNet-Version": "4.0.30319",
+  "X-Powered-By": "ASP.NET",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Date": "Wed, 18 Nov 2026 13:20:44 GMT",
+  "Connection": "close",
+  "Content-Length": "1202"
+ },
+ "error": null,
+ "call_no": 7
+}

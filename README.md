@@ -2,116 +2,156 @@
 
 Mars Telemetry is a web application and chat assistant for Mars Estate, a
 vineyard and winery on Howell Mountain with three vineyard blocks (7.35 acres
-in `seed-data/blocks.csv`). It brings climate, soil, irrigation, labour, lab
-and cellar data for the 2022–2026 vintages into one place. Before it, this
-data sat in InnoVint, Excel spreadsheets and PDF lab reports. The vineyard
-team uses it today, and winery staff are planned users. Operators see
-everything; wine club members can have customer accounts that exclude sensitive financial and lab data. It supports decisions on when fruit is ready
-to pick (berry maturity by block), how a vintage's weather compares with
-earlier ones, where labour hours and cost go by operation, and, once on-site
-sensors are in, irrigation timing and volume.
+in `seed-data/blocks.csv`). It runs at
+[telemetry.marsestates.com](https://telemetry.marsestates.com) and brings the
+estate's weather, soil, harvest, cellar and lab data into one place, for every
+vintage since 2022. Operators see everything; wine club members can have
+customer accounts that show the vineyard and winery views of their blocks.
 
 ## Screenshots
 
-**Vineyard Data**, as a customer account sees it: block map, estate summary,
-insights, climate panels, and soil moisture and temperature, which customers
-and operators both see. Operators also see irrigation and labour panels.
+**Vineyard**, as a customer account sees it: the Climate Signals tiles and the selected reading's chart.
 
-![Vineyard Data tab, customer view](docs/screenshots/vineyard.png)
+![Vineyard dashboard: six Climate Signals tiles above an air temperature chart for the last five days](docs/screenshots/dashboard.png)
 
-**Winery Data**, operator view: cellar conditions (simulated sensors),
-insights, lot lab history and vessel inventory.
+**Soil moisture by depth**: one chart per probe depth (8 to 48 inches), one line per block.
 
-![Winery Data tab, operator view](docs/screenshots/winery.png)
+![Soil moisture charts at 8, 16, 24 and 32 inches, one line each for Blocks 1, 2 and 3](docs/screenshots/soil-depth.png)
 
-**Chat**, operator view: an answer about growing degree days, with the
-figures computed by the tools.
+**Field Atlas**: a 3D model of the estate on lidar terrain; each block opens its planting records.
 
-![Chat tab, operator view](docs/screenshots/chat.png)
+![Field Atlas: 3D terrain model of the estate with the vineyard blocks labelled](docs/screenshots/field-atlas.png)
+
+**Winery**: the cellar's vessel register, with Harvest and Environment tabs beside it.
+
+![Winery page: vessel counts and the vessel register grid](docs/screenshots/winery.png)
+
+**Ask Mars**: the chat assistant, with suggested questions.
+
+![Ask Mars: the chat page with four suggested questions](docs/screenshots/ask-mars.png)
+
+## What it does
+
+- **Vineyard.** Six Climate Signals tiles show the latest readings. Twelve
+  readings (from air temperature and soil moisture to the Powdery Mildew
+  Index, wind and solar) each have 1D to 1Y views, an expanded all-readings
+  view and a vintage selector that compares vintages on one chart. A
+  growing-season panel shows the vine's stage and the time to harvest.
+- **Field Atlas.** An interactive 3D map of the blocks, the terrain and the
+  estate's features, with planting facts per block.
+- **Winery.** The Cellar tab lists every vessel and what it holds. The Harvest
+  tab shows fruit received by vintage and block. The Environment tab is
+  reserved for cellar sensors, which are not installed yet.
+- **Ask Mars.** A chat assistant that answers from the same data the
+  dashboard shows, including berry maturity, smoke markers and wine lab
+  results, with the figures computed by its tools.
+
+## Where the data comes from
+
+- On-site weather station and soil probes (Picovale), read every 15
+  minutes, for the current vintage.
+- A weather model (Open-Meteo: ECMWF IFS for weather, ERA5-Land for soil) for
+  earlier vintages.
+- InnoVint (the winery management system): harvest receipts, vessels and lot
+  analyses.
+- ETS Laboratories: berry maturity, smoke markers and wine chemistry, from
+  CSV exports and PDF reports.
+- Spreadsheets: irrigation logs (2023–2025).
+
+The dashboard shows real data only: where a vintage has no data for a
+reading, it says so instead of filling the gap. A vintage runs from 1 November
+to 31 October and is named for the year it ends, so the 2027 vintage began on
+1 November 2026.
 
 ## Architecture
 
-**Data sources.**
-- Open-Meteo: modelled climate (ECMWF IFS) and soil (ERA5-Land) for the estate; not on-site sensors.
-- InnoVint (winery management system API): lot analyses, vessels and grower receipts.
-- ETS Laboratories: berry maturity, smoke markers and wine chemistry, from CSV exports and PDF reports.
-- Spreadsheets: irrigation logs (2023–2025) and labour invoice backups.
-- Simulated: wind, solar and UV, cellar sensors, and per-block soil probes. The dashboard labels each of these as simulated.
-
 **Ingestion.** One-time backfills are hand-run Python scripts in
-`ingestion/` (ETS CSVs, irrigation, labour, historical climate). Daily jobs
-are Supabase Edge Functions called by `pg_cron`: `ingest-climate-2026` and
-`ingest-innovint` (07:00 UTC). `ingest-ets-report` accepts parsed PDF lab
-reports from a weekly Claude Code scheduled task that runs in Claude's cloud.
+`ingestion/`. Scheduled jobs are Supabase Edge Functions called by `pg_cron`:
+`ingest-picovale` (on-site stations), `ingest-innovint` and
+`ingest-marsestates-site`, which indexes the public estate website for the
+chat. Earlier vintages' model weather was loaded by `ingest-climate-2026` and
+`scripts/climate-backfill/`. `ingest-ets-report` accepts parsed PDF lab
+reports.
 
-**Database.** Supabase Postgres, defined by 108 SQL migrations in
+**Database.** Supabase Postgres, defined by 146 SQL migrations in
 `supabase/migrations/`. Row-level security decides what each role can read.
-Views do the read-side shaping, for example `berry_maturity_by_block`, which
-pivots lab results into one row per block and date. The dbt project in
-`ingestion/mars_dbt/` builds the `daily_weather` and `daily_derived` models
-(growing degree days, diurnal range, VPD, reference ET).
+Views and SQL functions do the read-side shaping, for example per-block berry
+maturity and the Powdery Mildew Index. The dbt project in
+`ingestion/mars_dbt/` builds the daily weather and derived models (growing
+degree days, diurnal range, VPD, reference ET).
 
 **Backend functions.** Edge Functions in `supabase/functions/`:
 - `chat`: the assistant, with nine data tools plus a dashboard guide.
 - `mcp`: a read-only MCP server for external agents, with 12 tools.
-- `insights-scan`: runs weekly, finds correlations across metrics and vintages, and has Claude narrate them.
-- `health-probe`: checks upstream services each night.
-- `notify-admin-approval` and `admin-pending-emails`: account approval.
+- `insights-scan`: runs weekly and finds correlations across metrics and vintages.
+- `health-probe`: checks upstream services.
+- Account functions: approval emails, mailing-list sign-in and a feedback digest.
 
-**Frontend.** `web/index.html`, one static HTML file using supabase-js, hosted on Vercel. It has
-three tabs: Vineyard Data, Winery Data and Chat. Panels include 20 charts, a
-block map, two "at a glance" summaries and an Insights and Anomalies panel.
-Admins approve sign-ups and manage accounts and API keys on a User Management
-page.
+**Frontend.** `web/` is a static site with no build step, hosted on Vercel.
+`web/amber/` is the dashboard; `web/vercel.json` serves it at `/`. Its data
+rules come from a generated engine (`web/amber/engine/`), built by
+`scripts/amber-sync-engine.mjs` from the earlier single-page dashboard in
+`archive/classic-ui/`. The look follows a design mockup kept in
+`design/amber-mockup/`. Terms of Use and Privacy Policy pages are in
+`web/terms/` and `web/privacy/`.
 
-**Monitoring.** Nightly health checks run in three parts. P1 runs database
-checks at 12:00 UTC. P2 runs upstream probes at 12:10 UTC. P3 is a browser
-check of the dashboard as three synthetic users, run by GitHub Actions at
-12:17 UTC (disabled in this public copy). Results go to a `system_health`
-schema through a write-only role.
+**Monitoring.** A daily systems check reviews the database, the upstream
+services and the data the gateway returns, and a dashboard test signs in as
+test users in a real browser to confirm each one sees what they should.
 
 ## Key design decisions
 
 - Supabase is the only backend: Postgres, Auth, Edge Functions and `pg_cron` for schedules.
 - Row-level security is the access control; role checks in the UI are cosmetic only.
 - Chat tools query with the caller's own login token, never the service role, so the chat sees exactly what the user's role allows.
-- Each data domain is marked real or simulated per vintage (`domain_reality()`), and an account can be set to see real data only.
+- Only real data is shown. Each data domain is marked real or not per vintage (`domain_reality()`), and a reading without real data shows a plain "no data" state.
 - Rates, totals and date ranges are computed in the tools; the model is instructed never to compute them itself.
 - Operators can switch the chat to Kimi K3 (via Fireworks AI) as an alternative to Claude.
 
 ## Other design choices in the code
 
-- The dashboard is one static HTML file with no build step.
+- The dashboard is static files with no build step; its engine is generated, and a test fails if it is out of date.
 - Lab results are stored one row per analyte (entity-attribute-value) and pivoted by views.
-- The PDF lab-report path is write-only with its own key; the scheduled task that posts reports holds no Supabase credential.
+- The PDF lab-report path is write-only with its own key.
 - The MCP gateway uses per-user API keys and runs every query as a SELECT-only role in a read-only transaction under the key owner's row-level security.
 - InnoVint responses are validated against strict schemas (unknown fields fail the run) and saved raw before parsing.
 - Backfill scripts refuse to write a source whose computed totals do not match checksums.
-- The daily syncs run as Edge Functions instead of the original Dagster schedule, which was never deployed.
 - The insights scan uses hand-written rank statistics (Spearman, Fisher, Benjamini-Hochberg) rather than a statistics library.
 
 ## Built with
 
 - Languages: TypeScript (Deno), JavaScript, Python 3.12, SQL.
 - Database and backend: Supabase (Postgres, Auth, Edge Functions, Vault, `pg_cron`, `pg_net`).
-- Data tooling: dbt (`dbt-postgres`), Dagster, pandas, pydantic, openpyxl, httpx.
-- Frontend: plain HTML, CSS and JavaScript with supabase-js.
-- Models: Anthropic Claude Sonnet 5.5 for chat and insight narration; Kimi K3 on Fireworks AI as an optional chat backend.
-- Hosting and other services: Vercel (dashboard), Open-Meteo, InnoVint API, Resend (email), GitHub Actions.
-- Tests: Node's built-in test runner with PGlite for SQL tests, and Deno test (352 test cases in `tests/`).
+- Data tooling: dbt (`dbt-postgres`), pandas, pydantic, openpyxl, httpx.
+- Frontend: plain HTML, CSS and JavaScript with supabase-js; three.js for the Field Atlas.
+- Models: Anthropic Claude Sonnet 5.5 for chat; Kimi K3 on Fireworks AI as an optional chat backend.
+- Hosting and other services: Vercel, Picovale, Open-Meteo, InnoVint API, Resend (email), GitHub Actions.
+- Tests: Node's built-in test runner with PGlite for SQL tests, and Deno test for the Edge Functions.
 
 The project was built with AI assistance using Claude Code.
 
+## Running the tests
+
+Node 22 or later, with the packages in `scripts/`:
+
+```sh
+npm ci --prefix scripts
+node --test tests/*.test.mjs
+```
+
+Edge Function tests run one file at a time under Deno, for example:
+
+```sh
+deno test -A --config supabase/functions/mcp/deno.json tests/pmi-parity.test.ts
+```
+
+Deploying needs the project's own Vercel and Supabase accounts, not included here.
+
 ## Engineering notes
 
-- [`docs/ETS-INGEST.md`](docs/ETS-INGEST.md): how ETS lab results reach the
-  database by the CSV and PDF paths, with the analyte rules, access rules and
-  the tests that keep the document and code in agreement.
-- [`docs/MCP.md`](docs/MCP.md): how to connect an agent to the read-only MCP
-  gateway, how keys are issued and revoked, and how to add a tool.
-- The engineering log (`docs/SECURITY.md`), which records design decisions,
-  security reviews and verification results, is kept private. Code comments
-  that cite it refer to that private file.
+The engineering log, which records design decisions and verification
+results, is kept private. Code comments that cite `docs/SECURITY.md` refer to
+that private file.
 
 ## Data in this repository
 
@@ -122,12 +162,12 @@ real files, and the irrigation logs and block acreage are real. See
 ## Status
 
 Runs today:
-- The dashboard, sign-up with admin approval, and customer accounts limited by block.
-- Daily InnoVint and 2026 climate syncs, and weekly ETS PDF report ingestion.
-- The chat assistant (Claude Sonnet 5.5, with Kimi K3 as an option) and the MCP gateway.
-- The weekly insights scan and the nightly health checks.
+- The dashboard (Vineyard, Field Atlas, Winery and Ask Mars), sign-up, and customer accounts.
+- The on-site weather station and soil probes, and the daily InnoVint sync.
+- Weekly ETS PDF report ingestion and the weekly insights scan.
+- The chat assistant and the MCP gateway.
+- The daily systems check and dashboard test.
 
 Planned:
-- An on-site weather station and soil probes (being installed).
-- Winery sensors.
+- Cellar sensors for the Winery Environment tab.
 - Accounts for winery staff.

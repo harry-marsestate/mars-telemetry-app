@@ -42,6 +42,7 @@ from __future__ import annotations
 import csv
 from pathlib import Path
 
+from vintage import vintage_of
 from .parse import (
     DESCRIPTION_BLOCK, RAW_DIR, _TOL, analysis_code_for, base_sample_no,
     decode_sample_no, parse_result,
@@ -110,7 +111,7 @@ def parse(path: Path = DEFAULT_PATH) -> tuple[list[dict], list[dict], list[dict]
             "sample_description_raw": desc,
             "sample_type": SAMPLE_TYPE_BY_SAMPLE_NO[sample_no],
             "block_id": DESCRIPTION_BLOCK[desc],
-            "vintage": received_on.year,
+            "vintage": vintage_of(received_on),
             "collected_on": received_on.isoformat(),
             "collected_on_source": "inferred_from_receipt",
             "received_on": received_on.isoformat(),

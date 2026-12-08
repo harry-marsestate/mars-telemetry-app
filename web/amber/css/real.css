@@ -1,0 +1,465 @@
+/* Additions to the mockup's stylesheets, only for things the mockup does not
+   have: the hidden engine host, real-data states (placeholders, notices),
+   the engine's chat/auth elements dressed in the mockup's existing styles,
+   and the admin screens. Values are the mockup's own (sizes, colours, lines). */
+
+/* engine host: renders classic's panels for their data; never visible */
+#amb-engine { position: absolute; left: -20000px; top: 0; width: 1200px; visibility: hidden; pointer-events: none; }
+.hdr, .tip { display: none !important; }
+.out:not(.on) { display: none !important; }
+.amb-shell[style*="display: none"] { display: none; }
+
+/* real-data states, in the mockup's type scale */
+.amb-notice { display: flex; gap: 16px; align-items: flex-start; justify-content: space-between; border: 1px solid var(--line); border-left: 1px solid var(--amber); background: #1b1109; padding: 12px 16px; margin: 0 0 20px; font-size: 10px; line-height: 1.8; color: var(--ink); }
+.amb-notice button { min-height: 0; padding: 4px 8px; font-size: 10px; border-color: transparent; }
+.amb-chart-state { min-height: 250px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center; }
+.amb-chart-state p { font-size: 11px; color: var(--ink); line-height: 1.8; max-width: 520px; }
+.amb-chart-state p.micro { font-size: 8px; color: var(--muted); }
+.amb-source { padding: 0 22px 15px; margin-top: -8px; text-align: left; }
+@media (max-width: 760px) { .amb-source { padding: 0 15px 12px; } }
+.amb-placeholder { font-size: 11px; color: var(--muted); padding: 30px 0; text-align: center; }
+.amb-notes { margin-top: 18px; }
+.amb-labour-mode { margin-left: auto; margin-right: 12px; }
+.amb-atlas-slot { min-height: 320px; }
+.amb-atlas-slot iframe { display: block; width: 100%; border: 0; }
+
+/* sign-in screens: engine error/status lines, checklist, six-box code */
+.access-status.amb-err { color: #ff9d7a; border-left-color: #ff9d7a; }
+.access-status:empty { display: none; }
+.amb-checklist { list-style: none; padding: 0; margin: 14px 0 0; font-size: 9px; line-height: 1.9; color: #826d52; }
+.amb-checklist li::before { content: '○ '; }
+.amb-checklist li.met { color: var(--amber); }
+.amb-checklist li.met::before { content: '● '; }
+.amb-otp { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.amb-otp-box { display: block; min-width: 0; width: 100%; height: 48px; padding: 0; text-align: center; border: 1px solid #59412a; background: #0c0906; color: #f0d5a9; border-radius: 0; font: 18px 'IBM Plex Mono', monospace; }
+.amb-otp-box:focus { outline: none; border-color: var(--amber); box-shadow: 0 0 0 1px #ffb45f22; }
+.amb-otp-real { position: absolute !important; width: 1px !important; height: 1px !important; opacity: 0; pointer-events: none; }
+.amb-quote { font-size: 11px; line-height: 1.9; color: #b4936b; margin: 22px 0 6px; }
+.access-forgot.amb-left { margin-left: 0; }
+#auth-ml .access-back, #finish-profile-signout, #setpw-skip { margin-top: 18px; }
+
+/* Ask Mars: the engine's messages and suggestions in the mockup's styles */
+.chat-mode #main-content > .chat-layout, #amb-chat-page { grid-template-columns: 1fr; }
+#chatlog { outline: none; }
+#chatlog .msg { padding: 0 0 25px; margin-bottom: 25px; border-bottom: 1px solid var(--line); }
+#chatlog .msg:last-child { margin-bottom: 0; }
+#chatlog .msg.u { background: #26190e; border: 1px solid var(--line); padding: 18px 22px; margin-left: 30px; }
+#chatlog .msg-av { display: none; }
+#chatlog .msg-who { font-size: 9px; color: var(--amber); letter-spacing: .7px; margin-bottom: 14px; text-transform: uppercase; }
+#chatlog .msg-ctx { font-size: 8px; color: var(--muted); letter-spacing: .5px; margin-bottom: 10px; text-transform: uppercase; }
+#chatlog .msg-tx p, #chatlog .msg-tx li { font-size: 12px; line-height: 1.95; overflow-wrap: anywhere; }
+#chatlog .msg-tx p + p, #chatlog .msg-tx ul, #chatlog .msg-tx ol { margin-top: 15px; }
+#chatlog .msg-tx ul, #chatlog .msg-tx ol { padding-left: 20px; }
+#chatlog .msg-tx strong, #chatlog .msg-tx b { color: var(--amber); font-weight: 500; }
+#chatlog .msg-tx table { border-collapse: collapse; font-size: 10px; margin: 12px 0; }
+#chatlog .msg-tx th, #chatlog .msg-tx td { border-bottom: 1px solid var(--line); padding: 6px 10px; text-align: left; }
+#chatlog .msg-src, #chatlog .msg-meta { font-size: 8px; color: var(--muted); margin-top: 12px; }
+#chatlog .msg-btn, #chatlog .msg-fb button { min-height: 0; padding: 6px 10px; font-size: 9px; margin-top: 10px; margin-right: 8px; }
+#chatlog .typing { display: flex; gap: 6px; padding: 6px 0; }
+#chatlog .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); animation: amb-dot 1.2s infinite; }
+#chatlog .typing i:nth-child(2) { animation-delay: .2s; } #chatlog .typing i:nth-child(3) { animation-delay: .4s; }
+@keyframes amb-dot { 50% { opacity: .2; } }
+#chipPanel .chip-cat { grid-column: 1 / -1; display: grid; gap: 10px; }
+#chipPanel .chip-cat-label { font-size: 8px; letter-spacing: .7px; color: var(--muted); text-transform: uppercase; margin-top: 8px; }
+#chipPanel .chip-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+#chipPanel .chip-card { display: flex; align-items: center; justify-content: space-between; gap: 16px; text-align: left; padding: 18px; font-size: 11px; line-height: 1.6; }
+#chipPanel .chip-card::after { content: '↗'; color: var(--muted); }
+#chipPanel:empty { display: none; }
+#chatin { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--ink); font: 11px 'IBM Plex Mono', monospace; padding: 10px 0; resize: none; line-height: 1.6; }
+#chatin::placeholder { color: var(--muted); }
+#chatin:focus { outline: none; }
+.amb-confirm { display: flex; align-items: center; gap: 10px; font-size: 9px; padding: 10px 22px; border-bottom: 1px solid var(--line); }
+.amb-confirm button { min-height: 0; padding: 6px 10px; font-size: 9px; }
+.amb-model { display: flex; align-items: center; gap: 10px; margin-top: 12px; font-size: 8px; color: var(--muted); }
+.amb-model select { min-height: 32px; padding: 6px 8px; font-size: 10px; }
+#chat-sub { margin-top: -6px; }
+@media (max-width: 760px) { #chipPanel .chip-grid { grid-template-columns: 1fr; } #chipPanel .chip-card { padding: 12px; font-size: 10px; } #chatlog .msg-tx p { font-size: 11px; } }
+
+/* startup overlay (the mockup's console, over the loading dashboard) */
+.amb-startup-overlay { position: fixed; inset: 0; z-index: 500; }
+
+/* user management (admins), in the mockup's page style */
+.amb-admin { min-height: 100svh; padding: 40px clamp(20px, 4vw, 60px); background: var(--bg); }
+.amb-admin .winery-nav { margin: 10px 0 24px; }
+.amb-admin .winery-nav .tab.on { color: var(--amber); }
+.amb-admin .queue-row { border: 1px solid var(--line); padding: 16px 18px; margin-bottom: 10px; font-size: 11px; line-height: 1.8; }
+.amb-admin .queue-row-name { font-size: 13px; color: var(--ink); }
+.amb-admin .queue-row-email, .amb-admin .queue-row-time, .amb-admin .keys-note { font-size: 10px; color: var(--muted); }
+.amb-admin table { border-collapse: collapse; width: 100%; font-size: 10px; }
+.amb-admin th, .amb-admin td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+.amb-admin th { color: var(--muted); font-weight: 400; letter-spacing: .6px; }
+.amb-admin .chip.on { background: var(--amber); color: var(--bg); }
+.amb-admin input, .amb-admin select { background: var(--bg); color: var(--ink); border: 1px solid var(--line); padding: 10px; font: 11px 'IBM Plex Mono', monospace; }
+.amb-admin .empty { font-size: 11px; color: var(--muted); padding: 24px 0; }
+.amb-confirm[hidden] { display: none; }
+/* The mockup's display rules (.access-names grid, .access-field block) must not override [hidden]. */
+.access-screen [hidden] { display: none !important; }
+
+/* User management is an overlay, as in classic: a session-gate pass that
+   re-shows the dashboard behind it cannot pull the screen away. */
+.amb-admin.on { position: fixed; inset: 0; z-index: 450; overflow: auto; }
+#chipPanel { display: none !important; }
+
+/* A3: the conversation owns the page; the log is the scroller (the engine keeps it at the newest answer unless the user scrolled up). */
+#amb-messages { display: flex; flex-direction: column; overflow: hidden; min-height: 0; }
+#chatlog { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+/* A4: hidden pages keep their size off screen; the expanded atlas fills main as in the mockup. */
+.amb-page[hidden] { display: block !important; position: fixed; left: -20000px; top: 0; width: var(--amb-w, 100%); height: var(--amb-h, auto); visibility: hidden; pointer-events: none; overflow: hidden; }
+.atlas-mode .amb-page[data-page="atlas"] { height: 100%; }
+/* A2: labour summary strip, in the climate tiles' format */
+.amb-labour-tiles { margin: 0 0 22px; border-top: 1px solid var(--line); }
+.amb-labour-tiles b { white-space: nowrap; }
+
+/* A2: the climate tiles' rules from the mockup's archive.css (scoped there to .telemetry-section), re-scoped to the labour strip. Generated, values unchanged. */
+.amb-labour-tiles>div{padding:18px 16px}
+.amb-labour-tiles .vintage-card-values>div{display:grid;grid-template-columns:16px 1fr;gap:6px}
+.amb-labour-tiles .vintage-card-values b{grid-column:1/-1;margin:2px 0 0;font-size:clamp(28px,2.7vw,42px);line-height:1.15;letter-spacing:-1.4px;font-variant-numeric:tabular-nums}
+.amb-labour-tiles .vintage-card-values small{font-size:10px;letter-spacing:0;margin-left:5px}
+.amb-labour-tiles .vintage-card-values{margin:18px 0 12px;gap:16px}
+
+/* ---- Part B, in the mockup's values (lines #50341e, amber #ffb45f, ink #f0d5a9, muted) ---- */
+/* B1 bands */
+.amb-band { fill: #ffb45f; fill-opacity: .07; stroke: #ffb45f; stroke-opacity: .35; stroke-dasharray: 3 4; stroke-width: .6; vector-effect: non-scaling-stroke; }
+.amb-band-key { color: var(--muted) !important; }
+.amb-band-key i { display: inline-block; width: 16px; height: 8px; margin-right: 8px; background: #ffb45f12; border: 1px dashed #ffb45f59; vertical-align: middle; }
+/* B2/B3 info icons and tooltip */
+.amb-info { min-height: 0; width: 18px; height: 18px; padding: 0; margin-left: 8px; border-radius: 50%; font-size: 9px; line-height: 1; vertical-align: middle; display: inline-grid; place-items: center; }
+.amb-info-tip { position: absolute; z-index: 600; white-space: normal; font-size: 11px; line-height: 1.7; pointer-events: none; }
+.amb-info-tip[hidden] { display: none; }
+.amb-stage-note { margin-top: 14px; font-size: 11px; line-height: 1.8; color: var(--ink); max-width: 760px; }
+/* B4 period shifting */
+.amb-shift { align-items: center; margin-left: auto; margin-right: 12px; }
+.amb-window { font-size: 9px; letter-spacing: .6px; color: var(--muted); padding: 0 10px; white-space: nowrap; }
+/* B5 wind direction (web/amber/wind.js): a compact compass, ring + N/E/S/W ticks + ONE needle at the
+   bearing the wind blows FROM, then "FROM NW · 315°". Stylesheet colours only; strokes stay 1px at any
+   size. "#climate-chart svg" sizes the charts, so the compass rules carry the id too. */
+.amb-wind { display: inline-flex; align-items: center; gap: 6px; color: var(--amber) !important; white-space: nowrap; line-height: 1; }
+.amb-wind b { font-weight: 400; }
+.amb-wind .amb-wind-note { color: var(--muted); }
+#climate-chart svg.amb-compass, svg.amb-compass { display: block; flex: none; width: 16px; height: 16px; overflow: visible; }
+.amb-compass .amb-cmp-ring { fill: none; stroke: var(--muted); stroke-opacity: .55; stroke-width: 1; vector-effect: non-scaling-stroke; }
+.amb-compass .amb-cmp-tick { stroke: var(--muted); stroke-width: 1; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.amb-compass .amb-cmp-n { stroke: var(--amber); stroke-width: 1.5; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.amb-compass .amb-cmp-needle { fill: var(--amber); }
+.amb-compass .amb-cmp-hub { fill: var(--amber); }
+/* EXPAND: beside the headline value, on its line (the compass is about the value's text height). */
+.amb-x-card .vintage-card-values .amb-wind-dir { align-self: center; margin-left: auto; display: flex; min-width: 0; }
+.amb-x-card .amb-wind-dir .amb-wind { gap: 7px; font-size: calc(9px + var(--amb-text-step)); }
+.amb-x-card .amb-wind-dir .amb-wind b { font-size: calc(11px + var(--amb-text-step)); }
+.amb-x-card .amb-wind-dir svg.amb-compass { width: 22px; height: 22px; }
+/* B6 side panel: the engine's floating window in the mockup's conversation style */
+#cw-win { position: fixed; top: 0; right: 0; bottom: 0; left: auto; width: min(440px, 100vw); height: 100vh; max-height: none; z-index: 420; display: flex; flex-direction: column; background: #140d07; border-left: 1px solid var(--line); box-shadow: -18px 0 40px #00000066; transform: translateX(105%); transition: transform .2s; visibility: hidden; font-family: 'IBM Plex Mono', monospace; color: var(--ink); }
+#cw-win.open { transform: none; visibility: visible; }
+body.amb-on-chat #cw-win, body.amb-expand-on #cw-win { display: none; }
+#cw-win .cw-hd { display: flex; align-items: center; justify-content: space-between; padding: 17px 22px; border-bottom: 1px solid var(--line); background: #21150c; font-size: 9px; letter-spacing: .5px; }
+#cw-win .cw-ttl { font-size: 9px; letter-spacing: .7px; color: var(--amber); text-transform: uppercase; display: flex; gap: 10px; align-items: center; }
+#cw-win .ai-badge { border: 1px solid var(--line); padding: 2px 6px; font-size: 8px; color: var(--muted); }
+#cw-win .cw-acts { display: flex; gap: 6px; }
+#cw-win .cw-ib { min-height: 0; width: 30px; height: 30px; padding: 0; display: grid; place-items: center; }
+#cw-win .cw-ib svg { width: 14px; height: 14px; }
+#cw-win .cw-intro { display: flex; gap: 10px; padding: 14px 22px; font-size: 10px; line-height: 1.7; color: var(--muted); border-bottom: 1px solid var(--line); }
+#cw-win .cw-intro svg { width: 16px; height: 16px; flex: none; color: var(--amber); }
+#cw-win .cw-log { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 22px; }
+#cw-win .cw-log .msg { padding: 0 0 20px; margin-bottom: 20px; border-bottom: 1px solid var(--line); }
+#cw-win .cw-log .msg.u { background: #26190e; border: 1px solid var(--line); padding: 14px 16px; margin-left: 20px; }
+#cw-win .msg-av { display: none; }
+#cw-win .msg-who { font-size: 9px; color: var(--amber); letter-spacing: .7px; margin-bottom: 10px; text-transform: uppercase; }
+#cw-win .msg-ctx { font-size: 8px; color: var(--muted); margin-bottom: 8px; text-transform: uppercase; }
+#cw-win .msg-tx p, #cw-win .msg-tx li { font-size: 11px; line-height: 1.85; overflow-wrap: anywhere; }
+#cw-win .msg-tx p + p, #cw-win .msg-tx ul { margin-top: 12px; }
+#cw-win .msg-tx strong { color: var(--amber); font-weight: 500; }
+#cw-win .msg-btn, #cw-win .msg-fb button { min-height: 0; padding: 5px 9px; font-size: 9px; margin: 8px 6px 0 0; }
+#cw-win .cw-ctx { padding: 8px 22px; font-size: 9px; color: var(--muted); border-top: 1px solid var(--line); }
+#cw-win .cw-ctx button { min-height: 0; padding: 3px 8px; font-size: 9px; }
+#cw-win .chat-in { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); padding: 12px 18px; background: #1b1109; }
+#cw-win .chat-in textarea { flex: 1; min-width: 0; background: transparent; border: 0; color: var(--ink); font: 11px 'IBM Plex Mono', monospace; resize: none; padding: 8px 0; }
+#cw-win .chat-in textarea:focus { outline: none; }
+#cw-win .chat-in .send { min-height: 0; padding: 9px 12px; font-size: 9px; background: var(--amber); color: var(--bg); border-color: var(--amber); }
+#cw-win .cw-meta { padding: 10px 22px; font-size: 7px; color: var(--muted); border-top: 1px solid var(--line); display: flex; justify-content: space-between; }
+#cw-win .chat-confirm { display: flex; gap: 8px; align-items: center; padding: 8px 22px; font-size: 9px; border-bottom: 1px solid var(--line); }
+#cw-win .chat-confirm[hidden] { display: none; }
+#cw-win .typing { display: flex; gap: 6px; padding: 6px 0; }
+#cw-win .typing i { width: 5px; height: 5px; border-radius: 50%; background: var(--amber); animation: amb-dot 1.2s infinite; }
+/* B7 expanded view */
+.amb-head-tools { display: flex; gap: 10px; align-items: center; }
+.amb-expand-btn { min-height: 0; padding: 6px 10px; font-size: 8px; letter-spacing: .6px; }
+.amb-expand { position: fixed; inset: 0; z-index: 430; overflow: auto; background: var(--bg); padding: 40px clamp(20px, 4vw, 60px); }
+.amb-expand[hidden] { display: none; }
+
+/* Item 5: Ask Mars start, the mockup's own start article (MARS eyebrow, title, 2x2 suggestion cards), thin divider below */
+.amb-chat-start { flex: none; padding-bottom: 26px; margin-bottom: 26px !important; border-bottom: 1px solid var(--line); }
+.amb-chat-start[hidden] { display: none; }
+.amb-chat-start .chat-suggestions { margin-bottom: 0; }
+.chat-mode .conversation > .amb-model { position: absolute; top: 16px; left: 28px; z-index: 2; margin: 0; }
+/* Item 6: cellar conditions coming soon (mockup instrument panel, text instead of numbers) */
+.amb-coming { min-height: 0; padding: 30px 28px; }
+.amb-coming p { margin: 14px 0 0; font-size: 13px; line-height: 1.8; color: var(--ink); max-width: 560px; }
+
+/* Item 8: soil moisture by depth, one small chart per depth (shared time axis and %VWC scale) */
+.amb-soil-depths { display: grid; gap: 6px; }
+.amb-depth { margin-bottom: 0; }
+.amb-depth-label { position: absolute; top: 4px; left: 52px; font-size: 8px; letter-spacing: .7px; color: var(--amber); pointer-events: none; }
+#climate-chart .amb-soil-depths .vintage-chart, .amb-x-card .vintage-chart { height: auto; aspect-ratio: auto; width: 100%; display: block; }
+/* Item 9: EXPAND, classic's vineyard layout (12 columns, themed sections) in the mockup's components */
+.amb-x-section { margin-bottom: 30px; }
+.amb-x-title { display: block; margin: 0 0 14px; }
+.amb-x-grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+.amb-x-card { grid-column: span var(--span); margin: 0; min-width: 0; }
+.amb-x-card .section-header { padding: 12px 16px; }
+.amb-x-card .section-header h2 { font-size: 9px; display: flex; align-items: center; }
+.amb-x-open { min-height: 0; padding: 5px 9px; font-size: 8px; letter-spacing: .6px; }
+.amb-x-body { padding: 12px 16px 14px; }
+.amb-x-controls { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; }
+.amb-x-controls .periods button { min-height: 0; padding: 5px 8px; font-size: 8px; }
+.amb-x-controls .amb-shift { margin: 0; }
+.amb-x-card .vintage-card-values { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 12px 0 6px; }
+.amb-x-card .vintage-card-values > div { display: flex; align-items: baseline; gap: 6px; font-size: 9px; }
+.amb-x-card .vintage-card-values b { font-size: 20px; font-weight: 400; }
+.amb-x-card .vintage-card-values small { font-size: 8px; margin-left: 4px; color: var(--muted); }
+.amb-x-card .vintage-swatch { width: 28px; height: 8px; display: inline-block; flex: none; overflow: hidden; }
+.amb-x-card .chart-tooltip .vintage-swatch { width: 18px; }
+.amb-x-card .vintage-legend { margin: 6px 0 4px; }
+.amb-x-chart .amb-soil-depths { grid-template-columns: repeat(var(--soil-cols, 3), minmax(0, 1fr)); gap: 12px; }
+/* EXPAND heading: the back button (the atlas page's .back-dashboard) on the vintage box's row: same top, bottom, baseline; right edge = content edge. */
+.amb-expand .heading-actions { display: grid; grid-template-columns: 265px auto; column-gap: 10px; align-items: center; }
+.amb-expand .amb-x-picker, .amb-expand .amb-x-picker .vintage-control { display: contents; }
+.amb-expand .amb-x-picker .vintage-control > .eyebrow { grid-area: 1 / 1; }
+.amb-expand .amb-x-picker details { grid-area: 2 / 1; }
+.amb-expand [data-close-expand] { grid-area: 2 / 2; align-self: stretch; justify-content: center; white-space: nowrap; }
+@media (max-width: 520px) { .amb-expand .heading-actions { grid-template-columns: minmax(0, 1fr) auto; width: 100%; } }
+@media (max-width: 1100px) { .amb-x-card[data-span="4"] { grid-column: span 6; } .amb-x-card[data-span="8"] { grid-column: span 12; } }
+@media (max-width: 760px) { .amb-x-card { grid-column: span 12 !important; } }
+.amb-cellar-soon { margin-top: 24px; }
+
+/* Ask Mars: one centred column, as the mockup's chat page (.chat-mode .message:
+   max 1100px, centred in main; messages padding clamp(24px,5vw,90px), 20px at
+   phone width). The page wrapper fills main; the start, conversation, input bar
+   and footer line share that column (bars keep their full-width line). */
+.chat-mode .amb-page[data-page="chat"] { flex: 1; min-width: 0; min-height: 0; display: flex; }
+#amb-chat-page { --amb-chat-pad: clamp(24px, 5vw, 90px); --amb-chat-col: 1100px; }
+@media (max-width: 800px) { #amb-chat-page { --amb-chat-pad: 20px; } }
+.chat-mode #amb-messages { scrollbar-gutter: auto; padding-left: var(--amb-chat-pad); padding-right: var(--amb-chat-pad); }
+.chat-mode #amb-chat-start { width: 100%; }
+.chat-mode #chatlog > .msg { max-width: var(--amb-chat-col); margin-left: auto; margin-right: auto; }
+.chat-mode #chatlog > .msg.u { max-width: 1000px; }
+.chat-mode #chat-form, .chat-mode #amb-chat-page .chat-foot { padding-left: max(var(--amb-chat-pad), calc((100% - var(--amb-chat-col)) / 2)); padding-right: max(var(--amb-chat-pad), calc((100% - var(--amb-chat-col)) / 2)); }
+
+/* ==== FONT STEP (owner-approved deviation from the mockup, 2026-11-21; docs/amber-ui-mapping.md) ====
+   Small text +1px (0.75pt): body text, axis/tick labels, legends, tile labels,
+   season stage names and months, tooltips. Large values, headings, page title,
+   section labels and units unchanged. Each size below is the mockup's (or this
+   file's) own value + the step, per breakpoint.
+   REVERT: set --amb-text-step to 0px (or delete this block). The atlas has the
+   same step in web/amber/atlas/amber-atlas.css. */
+:root { --amb-text-step: 1px; font-size: calc(12px + var(--amb-text-step)); }
+/* body text */
+.message p, #chatlog .msg-tx p, #chatlog .msg-tx li { font-size: calc(12px + var(--amb-text-step)); }
+.panel p, #cw-win .msg-tx p, #cw-win .msg-tx li, .amb-stage-note, .amb-chart-state p, .amb-placeholder { font-size: calc(11px + var(--amb-text-step)); }
+.amb-notice { font-size: calc(10px + var(--amb-text-step)); }
+.amb-coming p { font-size: calc(13px + var(--amb-text-step)); }
+/* axis and tick labels */
+.vintage-chart text { font-size: calc(10px + var(--amb-text-step)); }
+/* legends (dashboard, labour, EXPAND) and the value lines' labels */
+.vintage-legend > span { font-size: calc(10px + var(--amb-text-step)); }
+.vintage-card-values span { font-size: calc(9px + var(--amb-text-step)) !important; }
+.amb-x-card .vintage-card-values > div { font-size: calc(9px + var(--amb-text-step)); }
+/* tile labels and tile notes */
+.metric-row span { font-size: calc(8px + var(--amb-text-step)); }
+.metric-row p { font-size: calc(9px + var(--amb-text-step)); }
+/* season stage names and months */
+.season-cycle li { font-size: calc(10px + var(--amb-text-step)); }
+.season-cycle li small { font-size: calc(7px + var(--amb-text-step)); }
+/* tooltips (chart and info) */
+.chart-tooltip-date, .chart-tooltip-value { font-size: calc(10px + var(--amb-text-step)); }
+.chart-tooltip-value small { font-size: calc(9px + var(--amb-text-step)); }
+.amb-info-tip { font-size: calc(11px + var(--amb-text-step)); }
+@media (max-width: 800px) {
+  .metric-row span { font-size: calc(7px + var(--amb-text-step)); }
+  .season-cycle li { font-size: calc(9px + var(--amb-text-step)); }
+}
+@media (max-width: 760px) { #chatlog .msg-tx p { font-size: calc(11px + var(--amb-text-step)); } }
+@media (max-width: 520px) {
+  .message p { font-size: calc(11px + var(--amb-text-step)); }
+  .vintage-chart text { font-size: calc(9px + var(--amb-text-step)); }
+}
+/* LABEL STEP (owner, 2026-11-21, second request): timeline labels (stage
+   names, months), metric labels (tile labels), timescale options (1D/5D/30D/1Y,
+   ‹ › LATEST, HOURS/COST) and period indicators ("16 Nov – 21 Nov 2026") about
+   1pt (1.33px) larger again, never above the section headers they sit under
+   (--amb-label-cap: 10px; 9px on phones and in EXPAND cards, whose headers are 9px).
+   REVERT: set --amb-label-step to 0px. */
+:root { --amb-label-step: 1.33px; --amb-label-cap: 10px; }
+@media (max-width: 520px) { :root { --amb-label-cap: 9px; } }
+.season-cycle li { font-size: calc(10px + var(--amb-text-step) + var(--amb-label-step)); }
+.season-cycle li small { font-size: min(calc(7px + var(--amb-text-step) + var(--amb-label-step)), var(--amb-label-cap)); }
+.metric-row > div > span { font-size: min(calc(8px + var(--amb-text-step) + var(--amb-label-step)), var(--amb-label-cap)); }
+.periods button, .amb-window { font-size: min(calc(9px + var(--amb-label-step)), var(--amb-label-cap)); }
+.amb-x-controls .periods button, .amb-x-controls .amb-window { font-size: min(calc(8px + var(--amb-label-step)), 9px); }
+@media (max-width: 800px) {
+  .season-cycle li { font-size: calc(9px + var(--amb-text-step) + var(--amb-label-step)); }
+  .metric-row > div > span { font-size: min(calc(7px + var(--amb-text-step) + var(--amb-label-step)), var(--amb-label-cap)); }
+}
+/* ==== end FONT STEP ==== */
+
+/* User management: Accounts and API keys spacing (2026-11-21). One rhythm for
+   both sub-pages: 16px inside rows and the keys toolbar, 12px between rows,
+   16px between fields, 8px between a label and its field; secondary lines
+   (role, email, "via …", "used …") on their own line in the muted colour. */
+.amb-admin .queue-list { display: grid; gap: 12px; }
+.amb-admin .queue-row { margin: 0; padding: 16px 18px 18px; }
+.amb-admin .queue-row-hd { margin-bottom: 16px; }
+.amb-admin .queue-row-id { display: grid; gap: 6px; }
+.amb-admin .queue-approve-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 16px; }
+.amb-admin .queue-approve-form[style*="display:none"], .amb-admin .queue-approve-form[style*="display: none"] { display: none !important; }
+.amb-admin .acct-role-form { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+.amb-admin .fgroup { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.amb-admin .flabel { font-size: 9px; letter-spacing: .6px; color: var(--muted); }
+.amb-admin .fgroup input[type="text"], .amb-admin .fgroup select { width: 180px; min-height: 40px; box-sizing: border-box; }
+.amb-admin .queue-admin-label { min-height: 40px; color: var(--ink) !important; font-size: 10px; }
+.amb-admin .fgroup .keys-note { max-width: 320px; line-height: 1.7; min-height: 40px; display: flex; align-items: center; }
+.amb-admin .auth-err:empty { display: none; }
+.amb-admin .auth-err { flex-basis: 100%; font-size: 10px; color: #ff9d7a; }
+.amb-admin .queue-form-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.amb-admin .queue-form-actions button { min-height: 40px; padding: 0 14px; font-size: 9px; letter-spacing: .6px; }
+.amb-admin .keys-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px; margin: 0; border: 1px solid var(--line); }
+.amb-admin .keys-toolbar .winery-search { width: 220px; min-height: 40px; box-sizing: border-box; }
+.amb-admin .keys-toolbar select { min-height: 40px; }
+.amb-admin .keys-toolbar .chips { display: flex; gap: 6px; }
+.amb-admin .keys-toolbar .chip { min-height: 40px; padding: 0 12px; }
+.amb-admin #keys-create-btn { margin-left: auto; min-height: 40px; padding: 0 16px; }
+.amb-admin #keys-once:not(:empty), .amb-admin #keys-create[style*="flex"], .amb-admin #keys-create[style*="block"] { margin-top: 12px; }
+.amb-admin #keys-list { display: block; }
+.amb-admin .keys-tbl-wrap { overflow-x: auto; border: 1px solid var(--line); margin-top: 12px; }
+.amb-admin .keys-tbl th, .amb-admin .keys-tbl td { padding: 14px 16px; vertical-align: top; }
+.amb-admin .keys-tbl th { white-space: nowrap; font-size: 9px; }
+.amb-admin .keys-tbl td { line-height: 1.6; color: var(--ink); }
+.amb-admin .keys-tbl tbody tr:last-child td { border-bottom: 0; }
+.amb-admin .keys-tbl .nw { white-space: nowrap; }
+.amb-admin .keys-tbl .dim { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+.amb-admin .keys-tbl .keys-action { text-align: right; vertical-align: middle; }
+.amb-admin .keys-tbl .keys-action button { min-height: 36px; padding: 0 12px; font-size: 9px; }
+.amb-admin .keys-row { cursor: pointer; }
+.amb-admin .keys-row:hover td { background: #1b1109; }
+@media (max-width: 760px) {
+  .amb-admin .fgroup, .amb-admin .fgroup input[type="text"] { width: 100%; }
+  .amb-admin .queue-form-actions { margin-left: 0; }
+  .amb-admin .keys-toolbar .winery-search, .amb-admin .keys-toolbar select { width: 100%; }
+  .amb-admin #keys-create-btn { margin-left: 0; }
+}
+
+/* Reading dropdown: the arrow sits 12px in from the edge, not against it. */
+.chart-controls select { -webkit-appearance: none; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffb45f' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px; }
+/* Chat side panel: one close control. Its button hides the panel and keeps the conversation (Esc), so show only ✕. */
+#cw-win .cw-min-ic { display: none; }
+#cw-win .cw-close-x { font-size: 12px; line-height: 1; }
+
+/* A new version was deployed while this tab was open (update-check.js). */
+.amb-update{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:60;display:flex;gap:14px;align-items:center;padding:10px 14px;background:#1d140c;border:1px solid #ffb45f;color:#ffe3ad;font-size:12px;line-height:1.3;letter-spacing:.04em;max-width:calc(100vw - 32px)}
+.amb-update button{background:#ffb45f;color:#1d140c;border:0;padding:6px 12px;font:inherit;font-weight:600;cursor:pointer}
+
+/* Answer ratings (thumbs up / down, "This was wrong") under Ask Mars answers, on the page and
+   in the side panel. The engine draws them with the classic markup (.fb / .fb-b); their sizing
+   lived only in the retired classic stylesheet, so in Amber the icons rendered 0 x 0 (blank
+   buttons). What a click records is unchanged (chat_events thumb_up / thumb_down). */
+.fb { display: flex; align-items: center; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+.fb-b { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-width: 34px; min-height: 30px; padding: 4px 9px; margin: 0; background: transparent; border: 1px solid var(--line); border-radius: 0; color: var(--muted); font: 9px/1 'IBM Plex Mono', monospace; letter-spacing: .06em; text-transform: uppercase; cursor: pointer; }
+.fb-b svg { width: 14px; height: 14px; flex: none; display: block; }
+.fb-b > span { display: inline-flex; }
+.fb-b:hover:not(:disabled) { color: var(--amber); border-color: var(--amber); }
+.fb-b.on { color: var(--bg); background: var(--amber); border-color: var(--amber); }
+.fb-b:disabled:not(.on) { opacity: .4; cursor: default; }
+.fb-b:focus-visible { outline: 2px solid var(--amber); outline-offset: 2px; }
+.fb-note { font-size: 9px; color: var(--muted); margin-top: 12px; letter-spacing: .04em; }
+.fb-confirm { margin-top: 14px; border: 1px solid var(--line); padding: 12px 14px; }
+.fb-confirm p { font-size: 11px; line-height: 1.7; margin-bottom: 10px; }
+@media (max-width: 520px) { .fb-b { min-height: 36px; min-width: 40px; } }
+
+/* Send feedback dialog (account menu) */
+.amb-feedback{width:min(520px,calc(100vw - 32px))}
+.amb-feedback h2{font-size:24px}
+.amb-feedback-label{display:block;font-size:11px;line-height:1.7;color:var(--muted);margin-bottom:12px}
+.amb-feedback textarea{display:block;width:100%;min-height:150px;resize:vertical;border:1px solid var(--line);background:var(--soft);padding:10px 12px;font:12px/1.7 'IBM Plex Mono',monospace;color:var(--ink)}
+.amb-feedback textarea:focus{outline:2px solid var(--amber);outline-offset:1px}
+.amb-feedback-meta{display:flex;justify-content:flex-end;font-size:9px;color:var(--muted);margin-top:6px;letter-spacing:.04em}
+.amb-feedback-status{min-height:18px;font-size:11px;margin:10px 0 0}
+.amb-feedback-status[data-kind="ok"]{color:var(--amber)}
+.amb-feedback-status[data-kind="error"]{color:#ff8a65}
+.amb-feedback-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.amb-feedback-actions button{min-height:40px;padding:0 18px}
+.amb-feedback-cancel{background:transparent;color:var(--muted);border:1px solid var(--line)}
+@media(max-width:520px){.amb-feedback{padding:18px}.amb-feedback textarea{min-height:120px;font-size:13px}.amb-feedback-actions button{flex:1}}
+
+/* Terms of Use / Privacy Policy consent: sign-up checkbox, Google note, links, and the acceptance step. */
+.amb-consent { margin: 20px 0 0; } /* the form's field rhythm (.access-field margin-top) */
+.amb-consent-note { font-size: 10px; line-height: 1.7; color: var(--muted); margin: 0 0 8px; }
+.amb-consent-box { display: flex; align-items: flex-start; gap: 10px; font-size: 11px; line-height: 1.6; color: var(--ink); cursor: pointer; }
+.amb-consent-box input { flex: none; width: 16px; height: 16px; margin: 2px 0 0; accent-color: var(--amber); }
+.amb-consent-box a, .amb-legal-links a, .amb-consent-links a { color: var(--amber); }
+.amb-legal-links { font-size: 9px; letter-spacing: .06em; color: var(--muted); margin-top: 22px; }
+.access-submit:disabled { opacity: .45; cursor: not-allowed; }
+body.amb-consent-on { overflow: hidden; }
+.amb-consent-step { position: fixed; inset: 0; z-index: 2000; display: grid; place-items: center; padding: 24px 16px; background: var(--bg); overflow: auto; }
+.amb-consent-step .access-panel { width: min(480px, 100%); border: 1px solid var(--line); padding: 30px 28px; background: var(--bg); }
+.amb-consent-step h1 { font-size: 26px; line-height: 1.2; margin: 10px 0 14px; }
+.amb-consent-why { font-size: 11px; line-height: 1.8; color: var(--muted); margin: 0 0 14px; }
+.amb-consent-links { display: flex; gap: 18px; flex-wrap: wrap; font-size: 11px; margin: 0 0 18px; }
+.amb-consent-actions { display: flex; flex-direction: column; gap: 10px; margin-top: 16px; }
+.amb-consent-actions .access-submit { width: 100%; }
+@media (max-width: 520px) { .amb-consent-step .access-panel { padding: 22px 18px; } .amb-consent-step h1 { font-size: 22px; } }
+
+/* Every dropdown in the app (owner, 2026-11-22): the same arrow as the Reading dropdown, 12px in from the
+   right edge, never against it. One rule for every select, so new ones get it too (checked by
+   amber-browser-check.mjs --only dropdowns). The mockup stylesheets are unchanged. */
+select:not([multiple]):not([size]) { -webkit-appearance: none; appearance: none; padding-right: 34px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23ffb45f' stroke-width='1.4'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; background-size: 10px 6px; }
+
+/* Sign-up spacing (owner, 2026-11-22): the mockup's ".access-forgot + .access-submit { margin-top: 0 }"
+   kept matching in create-account mode, where "Forgot password?" is hidden but still the button's
+   sibling, so Create account sat flush under Confirm password. In that mode the consent block and the
+   button each sit one field gap (20px) below what is above them; sign-in keeps its spacing. */
+#auth-form .amb-consent:not([hidden]) + .access-submit { margin-top: 20px; }
+#auth-form .access-forgot:not([hidden]) + .amb-consent[hidden] + .access-submit { margin-top: 0; }
+
+/* Operator B QA 2026-11-23 */
+/* Item 3: "NOW" is the current point: its sample is the chart's latest-reading marker in miniature
+   (a dot in a ring), not a line, so it never reads as the vintage's line of the same colour. */
+.vintage-swatch.amb-now-swatch, .vintage-card-values .vintage-swatch.amb-now-swatch, .amb-x-card .vintage-swatch.amb-now-swatch { width: 11px; height: 11px; }
+/* Item 6: one plain line under the solar legend saying what the clear-sky line is. */
+.amb-legend-note { font-size: 9px; line-height: 1.6; color: var(--muted); margin: 8px 0 0; max-width: 72ch; }
+/* Owner-stated production note (vintage_production_notes): on top of the season timeline when the
+   vintage is in view, and on the Harvest view for that vintage. */
+.amb-vintage-gap { margin: 0 0 18px; padding: 10px 14px; border: 1px solid var(--line); color: var(--ink); font-size: 11px; line-height: 1.6; }
+.amb-harvest-gap-top { margin: 0 0 16px; padding: 10px 14px; border: 1px solid var(--line); color: var(--ink); font-size: 11px; line-height: 1.6; }
+/* Harvest vintage picker (web/amber/winery.js harvestPicker): the vineyard's vintage control
+   (archive.css .vintage-control) in the Harvest header instead of the OS select. One choice, so
+   radios; each row is a 44px touch target; the open list sits above the receipt register. */
+.harvest-vintage-control { width: 220px; flex: none; }
+.harvest-vintage-control summary span:first-child { white-space: nowrap; }
+.harvest-vintage-control fieldset { width: 240px; z-index: 30; }
+.harvest-vintage-control fieldset label { min-height: 44px; padding: 0; }
+.harvest-vintage-control fieldset label:last-child { border-bottom: 0; }
+.harvest-vintage-control input[type="radio"]:focus-visible { outline: 2px solid var(--amber); outline-offset: 3px; }
+@media (max-width: 520px) {
+  .harvest-header .harvest-vintage-control, .harvest-vintage-control fieldset { width: 100%; }
+}
+
+/* Summary tiles away from the live view (summary.js): the open-vintage note sits above the tiles,
+   in the production note's format (.amb-vintage-gap); empty when it does not apply. */
+.amb-tile-note { padding: 16px 22px 0; }
+.amb-tile-note:empty { display: none; }
+.amb-tile-note .amb-vintage-gap { margin: 0 0 16px; }
+@media (max-width: 520px) { .amb-tile-note { padding: 12px 15px 0; } }
+
+/* Ask Mars: the "Clear this conversation?" confirmation gets its own row below the MODEL selector
+   and + NEW CONVERSATION (both absolutely placed at the top of the conversation), so neither ever
+   covers its text or buttons; it wraps on narrow screens. Behaviour is the engine's, unchanged. */
+.chat-mode .conversation > .amb-confirm { margin-top: 62px; flex-wrap: wrap; row-gap: 8px; padding: 10px 28px; border-top: 1px solid var(--line); }
+.chat-mode .conversation > .amb-confirm:not([hidden]) ~ .messages { padding-top: 28px; }
+@media (max-width: 800px) { .chat-mode .conversation > .amb-confirm { margin-top: 56px; padding: 10px 18px; } }
+
+/* First paint (2026-12-07): #amb-boot (index.html) fills the screen until anything else is on it:
+   a gate screen (.out.on: sign-in, signed out, no access, finish profile, password, user management),
+   the consent step, the startup console, or the dashboard shell (shown by clearing its inline
+   display:none). Browsers without :has() never show it (as before: an empty page while loading). */
+.amb-boot{position:fixed;inset:0;z-index:1}
+body:has(.out.on,.wrap.amb-shell:not([style*="none"]),.amb-consent-step,.amb-startup-overlay) #amb-boot{display:none}
+@supports not selector(:has(a)){#amb-boot{display:none}}

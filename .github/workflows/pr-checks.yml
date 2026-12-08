@@ -1,0 +1,24 @@
+# Cheap checks on every pull request (no secrets, no database, no npm install):
+#   - tests/policy-baseline.test.mjs: the RLS policy set the migrations produce
+#     equals supabase/policy-baseline.json, so a policy added, changed or dropped
+#     must be acknowledged in the same PR (docs/SECURITY.md, "Checklist: a
+#     migration that changes access or closed-vintage data");
+#   - tests/legal-pages.test.mjs: /terms, /privacy and /legal/current.json are
+#     what legal/*.docx give, and equal the legal_documents seed.
+#   - tests/link-preview.test.mjs: link preview tags in every page head, the image file and
+#     its cache rule (docs/SECURITY.md, "Link preview").
+name: pr-checks
+on:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  static:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+      - run: node --test tests/policy-baseline.test.mjs tests/legal-pages.test.mjs tests/link-preview.test.mjs

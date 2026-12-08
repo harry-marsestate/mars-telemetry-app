@@ -8,15 +8,21 @@ import { currentVintage, vintageContext } from "../_shared/vintage.ts";
 import { ANSWER_RULES } from "./query-rules.ts";
 import { checkChatInput, checkContentLength } from "./input-caps.ts";
 import { DASHBOARD_RULES, dashboardMap, GUIDE_TOOL, runGuideTool, type ThresholdRow } from "./dashboard-guide.ts";
+import { LABOUR_HOURS_TOOL, runLabourHoursTool } from "./labour-hours.ts";
 import { contextText, validateContext } from "./dashboard-context.ts";
 import { fetchLatestGdd, harvestBandPosition } from "./tools.ts";
 import { finishEvents } from "./finish-turn.ts";
 import { ANTHROPIC_MODEL } from "../_shared/anthropic-model.ts";
+import { withFullParameter } from "./evidence-filter.ts";
+import { jevSettings } from "./jev-settings.ts";
+import { background, createTurnRecorder } from "./turn-recorder.ts";
+import { runSiteTool, SITE_RULES, SITE_TOOL } from "./site-knowledge.ts";
 
 // The chat's own tools: the shared data tools (also served by the MCP
-// gateway) plus the dashboard guide, which is chat-only.
+// gateway) plus the chat-only ones: the dashboard guide, labour hours and the
+// marsestates.com search (site-knowledge.ts).
 type RunAny = (name: string, input: Record<string, unknown>) => Promise<{ content: string; isError: boolean }>;
-const CHAT_TOOLS: Anthropic.Tool[] = [...TOOLS, GUIDE_TOOL];
+const CHAT_TOOLS: Anthropic.Tool[] = [...TOOLS, GUIDE_TOOL, LABOUR_HOURS_TOOL, SITE_TOOL];
 
 // RAG chat for Mars Estate/Mars Telemetry. ctx.supabase is RLS-scoped to the
 // caller's own JWT for every tool call -- deliberately never ctx.supabaseAdmin,
@@ -61,6 +67,9 @@ async function attemptKimi(
   systemPrompt: string,
   conversation: Anthropic.MessageParam[],
   maxIterations: number,
+  tools: Anthropic.Tool[] = CHAT_TOOLS,
+  onUsage?: (u: { input: number; cache_write: number; cache_read: number; output: number; thinking: number }) => void,
+  onIteration?: (i: number) => void,
 ): Promise<KimiAttempt> {
   const events: Record<string, unknown>[] = [];
   const newTurns: Anthropic.MessageParam[] = [];
@@ -68,7 +77,9 @@ async function attemptKimi(
 
   try {
     for (let i = 0; i < maxIterations; i++) {
-      const turn = await callKimi(kimiApiKey, systemPrompt, [...conversation, ...newTurns], { tools: CHAT_TOOLS });
+      onIteration?.(i);
+      const turn = await callKimi(kimiApiKey, systemPrompt, [...conversation, ...newTurns], { tools });
+      onUsage?.({ input: turn.usage.input, cache_write: 0, cache_read: turn.usage.cached, output: turn.usage.output, thinking: turn.usage.reasoning });
       console.log("chat: usage " + JSON.stringify({
         turn: i,
         provider: "kimi",
@@ -170,7 +181,11 @@ export default {
       // a normal account.
       const { data: dataModeResult, error: dataModeErr } = await ctx.supabase.rpc("current_data_mode");
       if (dataModeErr) console.error("chat: could not resolve caller data_mode", dataModeErr);
-      const dataMode = dataModeResult || "all";
+      // No simulated data for anyone (owner decision 2026-11-18): every
+      // request is real-only whatever the stored data_mode says (kept for
+      // reversibility; dataModeResult is read only to log a failure).
+      void dataModeResult;
+      const dataMode = "real_only";
       // domain_reality() is SECURITY DEFINER (see that migration) -- safe
       // to call through ctx.supabase (RLS-scoped, never
       // ctx.supabaseAdmin, per this file's own header comment) exactly
@@ -220,32 +235,55 @@ export default {
         .then((latest) => JSON.stringify(harvestBandPosition(latest, currentVintage())), () => JSON.stringify(harvestBandPosition(null, currentVintage())));
       const run: RunAny = (name, input) => name === GUIDE_TOOL.name
         ? runGuideTool(input, role, domainReality, loadThresholds, loadBandLine)
+        : name === LABOUR_HOURS_TOOL.name ? runLabourHoursTool(ctx.supabase, input)
+        : name === SITE_TOOL.name ? runSiteTool(ctx.supabase, input)
         : runTool(ctx.supabase, name, input, dataMode, domainReality);
 
       const systemPrompt = buildSystemPrompt(role, displayName, dataMode, domainReality);
       const conversation: Anthropic.MessageParam[] = messages.slice();
+      const startedAt = performance.now();
 
       // Dashboard context (dashboard-context.ts): validated against role and
       // accessible_blocks(), rendered here, and attached to THIS question as a
       // second text block. The question turn as sent is returned in `done` so
       // the browser's history holds exactly what the model saw.
+      let surface: "widget" | "tab" | null = null;
+      let renderedContext: string | null = null;
       if (rawContext) {
         const { data: blockRows, error: blocksErr } = await ctx.supabase.rpc("accessible_blocks");
         if (blocksErr) console.error("chat: accessible_blocks failed; no blocks named in context", blocksErr);
         const accessible = blocksErr ? null : ((blockRows ?? []) as unknown[]).map((r) => typeof r === "string" ? r : (r as { accessible_blocks: string }).accessible_blocks);
         const valid = validateContext(rawContext, role, accessible);
+        if (valid) surface = valid.surface;
         if (valid) {
           const last = conversation[conversation.length - 1];
           const text = typeof last.content === "string" ? last.content
             : (last.content as Anthropic.ContentBlockParam[]).filter((b) => b.type === "text").map((b) => (b as Anthropic.TextBlockParam).text).join("\n");
+          renderedContext = contextText(valid, role, domainReality, await loadThresholds(), valid.panel?.id === "gdd" ? await loadBandLine() : null);
           conversation[conversation.length - 1] = { role: "user", content: [
             { type: "text", text },
-            { type: "text", text: contextText(valid, role, domainReality, await loadThresholds(), valid.panel?.id === "gdd" ? await loadBandLine() : null) },
+            { type: "text", text: renderedContext },
           ] };
         }
       }
       const userTurn = conversation[conversation.length - 1];
       const newTurns: Anthropic.MessageParam[] = [];
+
+      // Jev (docs/jev-integration.md): F wraps tool results, B records sizes
+      // and cost, A checks the finished answer after the stream closes. With
+      // every flag off (the default) the tool list, the request and the tool
+      // results are byte-identical to before; B still records, content-free.
+      const jev = jevSettings((k) => Deno.env.get(k), role);
+      if (jev.missingKey) console.error("chat: a JEV flag is on for this role but JEV_API_KEY is unset; Jev stays off");
+      const chatTools = withFullParameter(CHAT_TOOLS, jev.filterMode);
+      const question = typeof userTurn.content === "string" ? userTurn.content
+        : (userTurn.content as Anthropic.ContentBlockParam[]).filter((b) => b.type === "text").map((b) => (b as Anthropic.TextBlockParam).text)[0] ?? "";
+      const recorder = createTurnRecorder({ supabase: ctx.supabase, role, settings: jev, reality: domainReality, question, context: renderedContext, startedAt });
+      const runRecorded = recorder.wrap(run);
+      // 0-based count of questions asked before this one, as chat_events uses.
+      const turnIndex = Math.max(0, messages.filter((m: Anthropic.MessageParam) => m.role === "user" && (typeof m.content === "string"
+        || (m.content as Anthropic.ContentBlockParam[]).some((b) => b.type === "text"))).length - 1);
+      let finalStop: string | null = null;
 
       // Bounds cost/latency on a single chat turn -- six round trips is far
       // more than any legitimate question over this tool set should need.
@@ -266,15 +304,24 @@ export default {
 
           try {
             if (provider === "kimi") {
+              recorder.setProvider("kimi");
               const attempt = await attemptKimi(
-                run,
+                runRecorded,
                 kimiApiKey as string,
                 systemPrompt,
                 conversation,
                 MAX_TOOL_ITERATIONS,
+                chatTools,
+                (u) => recorder.usage("kimi", KIMI_MODEL, u),
+                (i) => recorder.setIteration(i),
               );
               if (attempt.ok) {
-                for (const e of attempt.events) send(e);
+                for (const e of attempt.events) {
+                  if (e.type === "text") recorder.text(e.text as string);
+                  send(e);
+                }
+                sawText = true;
+                finalStop = "end_turn";
                 // `provider` is the model that ACTUALLY answered, for
                 // web/index.html's per-message attribution tag -- always the
                 // real outcome, never the requested `modelProvider`, which is
@@ -301,9 +348,12 @@ export default {
                 priorTurns: conversation.length,
               });
               usedFallback = true;
+              recorder.resetEvidence();
+              recorder.setProvider("claude");
             }
 
             for (let i = 0; i < MAX_TOOL_ITERATIONS; i++) {
+              recorder.setIteration(i);
               const params: Anthropic.MessageStreamParams = {
                 model: ANTHROPIC_MODEL,
                 // Sonnet 5 and 5.5 both run adaptive thinking with no `thinking`
@@ -341,7 +391,7 @@ export default {
                 // too shallow. The honest-fallback below stays as the backstop.
                 max_tokens: 4000,
                 system: [{ type: "text", text: systemPrompt, cache_control: { type: "ephemeral" } }],
-                tools: CHAT_TOOLS,
+                tools: chatTools,
                 messages: withCacheBreakpoint([...conversation, ...newTurns]),
               };
 
@@ -388,6 +438,7 @@ export default {
                 firstOfTurn = false;
                 sawText = true;
                 lastChar = delta.slice(-1);
+                recorder.text(delta);
                 send({ type: "text", text: delta });
               });
 
@@ -409,6 +460,10 @@ export default {
                 thinking: thinkingTokens,
                 stop: response.stop_reason,
               }));
+              recorder.usage("claude", ANTHROPIC_MODEL, {
+                input: usage.input_tokens, cache_write: usage.cache_creation_input_tokens ?? 0,
+                cache_read: usage.cache_read_input_tokens ?? 0, output: usage.output_tokens, thinking: thinkingTokens,
+              });
 
               const content: Anthropic.ContentBlockParam[] = response.content;
               const stopReason: string | null = response.stop_reason;
@@ -443,7 +498,7 @@ export default {
 
                 const toolResults: Anthropic.ToolResultBlockParam[] = [];
                 for (const block of toolUses) {
-                  const result = await run(block.name, block.input as Record<string, unknown>);
+                  const result = await runRecorded(block.name, block.input as Record<string, unknown>);
                   toolResults.push({
                     type: "tool_result",
                     tool_use_id: block.id,
@@ -466,6 +521,7 @@ export default {
               }
               // The no-text message, the fallback note and `done`
               // (finish-turn.ts). `newTurns` goes back unedited.
+              finalStop = stopReason;
               for (const e of finishEvents({ newTurns, sawText, stopReason, usedFallback, userTurn })) send(e);
               return;
             }
@@ -476,6 +532,8 @@ export default {
             send({ type: "error", message: "unexpected error" });
           } finally {
             controller.close();
+            // After the stream has closed: never adds wait, never changes it.
+            background(recorder.finish({ stopReason: finalStop, sawText, usedFallback, turnIndex, surface }));
           }
         },
       });
@@ -510,6 +568,8 @@ const TOOL_LABELS: Record<string, string> = {
   get_smoke_markers: "smoke-taint markers",
   get_wine_lab_results: "winery lab results",
   get_dashboard_guide: "the dashboard guide",
+  get_labour_hours: "labour hours",
+  search_marsestates_site: "marsestates.com",
 };
 const METRIC_LABELS: Record<string, string> = {
   air_temp: "air temperature",
@@ -620,7 +680,8 @@ function withCacheBreakpoint(msgs: Anthropic.MessageParam[]): Anthropic.MessageP
   return out;
 }
 
-function buildSystemPrompt(role: string, displayName: string | null, dataMode: string, domainReality: DomainReality): string {
+// Exported for tests/jev (the offline Jev trial uses the real prompt); behaviour unchanged.
+export function buildSystemPrompt(role: string, displayName: string | null, dataMode: string, domainReality: DomainReality): string {
   const shared = `You are a professional winemaker and viticulturist speaking on behalf of Mars Estate, a 7.35-acre Cabernet Sauvignon-dominant estate at roughly 2,200 ft on Howell Mountain, Napa Valley. You help estate operators and customers understand the vineyard and winery's real data -- climate, soil, irrigation, fermentation, lab chemistry, and harvest records -- by answering their questions using the tools available to you.
 
 Always structure your answer in three parts, in this order:
@@ -640,7 +701,9 @@ Connecting conditions to what they plausibly mean for the wine (above) is a stat
 - Never answer general knowledge questions unrelated to Mars Estate.
 - Never use your own training knowledge to answer a question you could instead answer via a tool -- always call a tool first.
 - When asked about likely wine characteristics, ground your answer in real climate/chemistry data via tools and general winemaking principles, but be clear you're describing likely tendencies based on growing conditions, not a definitive claim about the finished wine's taste. Never invent tasting notes not supportable by data.
-- If asked something entirely unrelated to Mars Estate, politely decline and redirect to what you can help with.`;
+- If asked something entirely unrelated to Mars Estate, politely decline and redirect to what you can help with.
+
+${SITE_RULES}`;
 
   const nameNote = displayName
     ? ` The user's name is ${displayName}; address them by name naturally where it fits, not in every message.`
@@ -650,7 +713,7 @@ Connecting conditions to what they plausibly mean for the wine (above) is a stat
     ? `This user is an operator (team member).${nameNote} Be direct and technical. Lead with the data -- figures, comparisons, specific numbers -- before commentary; don't preface with pleasantries. Assume vineyard/winery domain fluency: don't explain what GDD or VPD are unless asked. Offer a proactive next step when relevant (e.g. "want me to compare this to last vintage?"), but keep it to one line.`
     : `This user is a customer (an Obsidian Member).${nameNote} Write the way a knowledgeable host at the estate would speak to a valued guest -- warm, genuine, and precise, never corporate or over-eager. Lead every answer with a short, plain-language explanation of what the data means for their wine and the estate; don't open with a wall of numbers or a bulleted data dump. Mention specific figures in service of that explanation, and offer to go deeper ("I can pull the exact soil moisture readings if you'd like") rather than front-loading them. If a term needs it, gloss it briefly in the same sentence ("GDD -- the heat the vines have banked this season -- is running..."), not as a separate definition. Avoid generic luxury-marketing language (no "exquisite," "indulge," "unparalleled," "crafted") -- the tone should read as genuinely knowledgeable, not like ad copy. If something isn't available at their access level, say so warmly and redirect rather than stating it as a bare restriction (e.g. "That's something our team tracks internally -- happy to walk through the estate's conditions or this vintage's story instead" rather than "That data is only available to operator accounts").`;
 
-  const accessNote = `\n\nTools backed by RLS policies enforce access automatically -- get_lot_analyses, get_vessels, get_labour_summary, get_berry_maturity, get_smoke_markers, and get_wine_lab_results are operator-only and will return zero rows for a customer or pending user. Don't call an operator-only tool for a non-operator and then act surprised by the empty result -- you already know their role from this prompt.`;
+  const accessNote = `\n\nTools backed by RLS policies enforce access automatically -- get_lot_analyses, get_vessels, get_labour_summary, get_berry_maturity, get_smoke_markers, and get_wine_lab_results are operator-only and will return zero rows for a customer or pending user. Don't call an operator-only tool for a non-operator and then act surprised by the empty result -- you already know their role from this prompt.${role === "operator" ? "" : " For labour questions use get_labour_hours: it gives hours only. Labour costs, rates, expenses, fees, invoices and vendors are not available at this access level, so never state or estimate one."}`;
 
   // real-only-data-mode project (2026-09-13). Only added when it applies
   // -- the existing "you only know what your tools return, say so
@@ -660,7 +723,7 @@ Connecting conditions to what they plausibly mean for the wine (above) is a stat
   // data without this: without this note the model has no way to know
   // that shape carries an explicit reason, not just an absence.
   const realOnlyNote = dataMode === "real_only"
-    ? `\n\nThis account is set to real-data-only mode. Any tool result containing "real_only_mode_blocked": true means the data exists but is simulated, not real, and has been withheld because of this account's setting -- read its "message" field and explain that plainly (e.g. "cellar humidity is simulated data, and this account is set to show only real data, so I can't report a figure there"). Never describe that as "no data exists" or as an error -- it's neither. Note get_labour_summary, get_berry_maturity, get_smoke_markers, and get_wine_lab_results never return this shape: none of these four have any simulated data left (or ever existing) to withhold, so a vintage with no rows (e.g. 2022 for labour; 2022 for berry maturity/smoke markers) is a genuine, real absence -- describe it the normal "no data" way, not as real-only-mode withholding.`
+    ? `\n\nThis dashboard shows real data only: there is no simulated or demonstration data anywhere. A tool result containing "data_not_available": true means there is no data for that metric and vintage (for example wind, UV and cellar conditions have no data source yet). Say plainly that you don't have that data; never estimate, approximate, model or fill it in, and never present other figures as a stand-in. A "(Coverage: ...)" note means the data covers only part of the vintage: report exactly what it covers, say the rest is not available, and never fill the gap.`
     : "";
 
   // The date and current vintage come from the harvest-year rule at request

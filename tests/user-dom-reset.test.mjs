@@ -1,4 +1,4 @@
-// web/index.html resetUserDom(): what one user's session rendered is cleared
+// archive/classic-ui/index.html resetUserDom(): what one user's session rendered is cleared
 // on sign-out and on any user change, including tabs the new user has not
 // opened yet (their DOM used to keep the previous user's panels).
 import { test } from 'node:test';
@@ -18,11 +18,11 @@ test('resetUserDom clears every per-user host, a one-time key, and forces a re-r
   const els = Object.fromEntries(HOSTS.map((h) => [h, { innerHTML: `<div class="panel" data-panel-id="cellart">operator data ${h}</div>` }]));
   const calls = [];
   const ctx = { $: (s) => els[s] ?? null, hideTip: () => calls.push('hideTip'), unsubscribeOverviewRealtime: () => calls.push('unsub'),
-    clearOneTimeKey: () => calls.push('clearKey'), dashboardBooted: true };
+    clearOneTimeKey: () => calls.push('clearKey'), resetVintageNotices: () => calls.push('notices'), dashboardBooted: true };
   vm.createContext(ctx);
   vm.runInContext(fnSrc('resetUserDom') + '; resetUserDom();', ctx);
   for (const h of HOSTS) assert.equal(els[h].innerHTML, '', h);
-  assert.deepEqual(calls.sort(), ['clearKey', 'hideTip', 'unsub']);
+  assert.deepEqual(calls.sort(), ['clearKey', 'hideTip', 'notices', 'unsub']);
   assert.equal(ctx.dashboardBooted, false);
 });
 

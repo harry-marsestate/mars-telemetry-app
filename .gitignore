@@ -11,3 +11,9 @@ supabase/.temp/
 
 # spike/kimi-integration scratch harness -- not shipped
 spike-harness/
+
+# 2022/2025 labour invoice copies (docs/SECURITY.md, labour 2022/2025): the
+# Contractor scans carry worker names, so the PDFs, README and index stay local.
+# The committed fixtures are the name-free transcription and the SHA-256
+# manifest in ingestion/labour_actuals/fixtures/.
+seed-data/labour_raw/2022_2025/
