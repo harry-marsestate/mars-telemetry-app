@@ -2,8 +2,8 @@
 //   npx deno test --no-lock tests/ingest-climate-window.test.ts
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
-  addDays, archiveUrl, CLIMATE_SOURCES, harvestVintage, requestedModel, vintageOfPacificDate, vintageRanges, fetchWindowEnd, fetchWithEndFallback, isEndDateOutOfRange, lastCompletePacificDay,
-  lastElapsedHourMs, pacificYear, stampUtc,
+  addDays, archiveUrl, CLIMATE_SOURCES, harvestVintage, requestedModel, vintageOfDate, vintageRanges, fetchWindowEnd, fetchWithEndFallback, isEndDateOutOfRange, lastCompletePacificDay,
+  lastElapsedHourMs, stampUtc,
 } from "../supabase/functions/ingest-climate-2026/window.ts";
 
 Deno.test("cutoff is the top of the current hour", () => {
@@ -130,11 +130,12 @@ Deno.test("archiveUrl builds the request the function sends", () => {
   assertEquals(u.searchParams.get("models"), "era5_land");
 });
 
-Deno.test("pacificYear decides the vintage at the Pacific New Year, not UTC's", () => {
-  assertEquals(pacificYear(Date.parse("2026-12-31T23:30:00-08:00")), 2026);
-  assertEquals(pacificYear(Date.parse("2027-01-01T07:30:00Z")), 2026); // 23:30 PST Dec 31
-  assertEquals(pacificYear(Date.parse("2027-01-01T08:30:00Z")), 2027); // 00:30 PST Jan 1
-  assertEquals(pacificYear(Date.parse(stampUtc("2026-09-30T13:00"))), 2026);
+Deno.test("the vintage turns at Nov 1 00:00 Pacific, not at UTC's Nov 1 or at New Year", () => {
+  assertEquals(harvestVintage(Date.parse("2026-10-31T23:30:00-07:00")), 2026);
+  assertEquals(harvestVintage(Date.parse("2026-11-01T06:30:00Z")), 2026); // 23:30 PDT Oct 31
+  assertEquals(harvestVintage(Date.parse("2026-11-01T07:30:00Z")), 2027); // 00:30 PDT Nov 1
+  assertEquals(harvestVintage(Date.parse("2027-01-01T08:30:00Z")), 2027); // 00:30 PST Jan 1: no change
+  assertEquals(harvestVintage(Date.parse(stampUtc("2026-09-30T13:00"))), 2026);
 });
 
 Deno.test("climate sources are pinned: ecmwf_ifs for weather, era5_land for soil, with matching labels", () => {
@@ -148,7 +149,9 @@ Deno.test("climate sources are pinned: ecmwf_ifs for weather, era5_land for soil
 });
 
 Deno.test("ingest source: every archive fetch passes a pinned model, and rows carry the source's labels", async () => {
-  const src = await Deno.readTextFile(new URL("../supabase/functions/ingest-climate-2026/index.ts", import.meta.url));
+  // Row building lives in core.ts (shared with the full-year backfill).
+  const src = await Deno.readTextFile(new URL("../supabase/functions/ingest-climate-2026/index.ts", import.meta.url))
+    + await Deno.readTextFile(new URL("../supabase/functions/ingest-climate-2026/core.ts", import.meta.url));
   const calls = [...src.matchAll(/fetchHourly\(startStr, e, ([^)]*)\)/g)].map((m) => m[1]);
   assertEquals(calls, ["[...CLIMATE_SOURCES.weather.vars], CLIMATE_SOURCES.weather.model", "[...CLIMATE_SOURCES.soil.vars], CLIMATE_SOURCES.soil.model"]);
   assert(!/open_meteo_era5"|"OM-ERA5"/.test(src), "no hard-coded legacy label");
@@ -158,36 +161,38 @@ Deno.test("ingest source: every archive fetch passes a pinned model, and rows ca
   assertEquals((src.match(/upsertMetric\(ctx, results, cutoffMs, "[a-z_]+", soilData\.data!, "[a-z_0-9]+", knownVintages, \d+, CLIMATE_SOURCES\.soil\)/g) ?? []).length, 2);
 });
 
-Deno.test("harvest-year vintage: Nov 1 Pacific starts next year's vintage (incl. the 2026 DST change night)", () => {
+Deno.test("Nov 1 - Oct 31 vintage: Nov-Dec belong to the next year's vintage (incl. the 2026 DST change night)", () => {
   const v = (iso: string) => harvestVintage(Date.parse(iso));
   // 2026-10-31 -> 2026-11-01: clocks fall back at 02:00 PDT on Nov 1 (09:00 UTC)
   assertEquals(v("2026-11-01T06:59:59Z"), 2026, "Oct 31 23:59:59 PDT");
   assertEquals(v("2026-11-01T07:00:00Z"), 2027, "Nov 1 00:00 PDT");
   assertEquals(v("2026-11-01T08:30:00Z"), 2027, "01:30 PDT (first 01:30)");
   assertEquals(v("2026-11-01T09:30:00Z"), 2027, "01:30 PST (repeated hour)");
-  // 2026-12-31 -> 2027-01-01 (PST, UTC-8)
+  // 2026-12-31 -> 2027-01-01 (PST, UTC-8): not a boundary
   assertEquals(v("2027-01-01T07:59:59Z"), 2027, "Dec 31 23:59:59 PST");
   assertEquals(v("2027-01-01T08:00:00Z"), 2027, "Jan 1 00:00 PST");
-  // ordinary season, the next boundary, and what exists today
+  // ordinary season, the spring DST day, a leap day, and the first vintage
   assertEquals(v("2026-09-30T13:00:00Z"), 2026);
-  assertEquals(v("2027-10-31T12:00:00Z"), 2027);
+  assertEquals(v("2027-03-14T10:30:00Z"), 2027, "Mar 14 03:30 PDT");
+  assertEquals(v("2028-02-29T20:00:00Z"), 2028);
+  assertEquals(v("2027-11-01T06:59:59Z"), 2027);
   assertEquals(v("2027-11-01T07:00:00Z"), 2028);
   assertEquals(v("2022-04-01T07:00:00Z"), 2022);
-  assertEquals([vintageOfPacificDate("2026-10-31"), vintageOfPacificDate("2026-11-01"), vintageOfPacificDate("2026-12-31"), vintageOfPacificDate("2027-01-01")], [2026, 2027, 2027, 2027]);
+  assertEquals([vintageOfDate("2026-10-31"), vintageOfDate("2026-11-01"), vintageOfDate("2026-12-31"), vintageOfDate("2027-01-01")], [2026, 2027, 2027, 2027]);
 });
 
-Deno.test("vintageRanges splits a refresh window at Oct 31 / Nov 1, never at Jan 1", () => {
+Deno.test("vintageRanges splits a refresh window at Oct 31 / Nov 1, never at Dec 31", () => {
   assertEquals(vintageRanges("2026-10-25", "2026-11-08"), [{ vintage: 2026, start: "2026-10-25", end: "2026-10-31" }, { vintage: 2027, start: "2026-11-01", end: "2026-11-08" }]);
   assertEquals(vintageRanges("2026-12-25", "2027-01-08"), [{ vintage: 2027, start: "2026-12-25", end: "2027-01-08" }]);
   assertEquals(vintageRanges("2026-09-16", "2026-09-29"), [{ vintage: 2026, start: "2026-09-16", end: "2026-09-29" }]);
   assertEquals(vintageRanges("2026-10-31", "2026-10-31"), [{ vintage: 2026, start: "2026-10-31", end: "2026-10-31" }]);
+  assertEquals(vintageRanges("2026-11-01", "2026-11-01"), [{ vintage: 2027, start: "2026-11-01", end: "2026-11-01" }]);
 });
 
 Deno.test("every hour across both boundaries gets exactly one vintage, the rule's", () => {
   for (const [from, to] of [["2026-10-30T00:00:00Z", "2026-11-03T00:00:00Z"], ["2026-12-30T00:00:00Z", "2027-01-03T00:00:00Z"]]) {
     for (let t = Date.parse(from); t < Date.parse(to); t += 3600_000) {
-      const pac = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).formatToParts(new Date(t));
-      const y = Number(pac.find((p) => p.type === "year")!.value), m = Number(pac.find((p) => p.type === "month")!.value);
+      const [y, m] = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit" }).format(new Date(t)).split("-").map(Number);
       assertEquals(harvestVintage(t), m >= 11 ? y + 1 : y, new Date(t).toISOString());
     }
   }

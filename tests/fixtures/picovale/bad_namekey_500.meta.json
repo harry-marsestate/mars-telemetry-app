@@ -1,0 +1,23 @@
+{
+ "label": "badname",
+ "namekey": "marsxx",
+ "from": null,
+ "to": null,
+ "status": 500,
+ "latency_ms": 367,
+ "bytes": 1208,
+ "headers": {
+  "Cache-Control": "private",
+  "Content-Type": "text/html",
+  "Server": "Microsoft-IIS/10.0",
+  "Return-Format": "wddx",
+  "X-AspNet-Version": "4.0.30319",
+  "X-Powered-By": "ASP.NET",
+  "X-Frame-Options": "SAMEORIGIN",
+  "Date": "Wed, 18 Nov 2026 13:20:52 GMT",
+  "Connection": "close",
+  "Content-Length": "1208"
+ },
+ "error": null,
+ "call_no": 10
+}

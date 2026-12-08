@@ -1,6 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { DASHBOARD_GUIDE, type GuidePanel } from "../_shared/dashboard-guide.generated.ts";
 import type { DomainReality } from "./tools.ts";
+import { vineyardStageEntry } from "../_shared/vineyard-stage.ts";
 
 // The dashboard guide served to the chat model (docs/SECURITY.md, "Dashboard
 // guide for the chat"). Content comes from _shared/dashboard-guide.generated.ts,
@@ -48,7 +49,7 @@ export function provenanceByVintage(p: GuidePanel, reality: DomainReality): stri
     if (last && last.label === label && last.to === v - 1) last.to = v;
     else runs.push({ from: v, to: v, label });
   }
-  return runs.map((r) => `${r.from === r.to ? r.from : `${r.from}-${r.to}`}: ${r.label || "(no source label)"}`).join("; ");
+  return runs.map((r) => `${r.from === r.to ? r.from : `${r.from}-${r.to}`}: ${r.label || "data not available"}`).join("; ");
 }
 
 // Same token rules as web/index.html interpolateThreshold(): a 'lt' row
@@ -77,13 +78,20 @@ export function fillThresholds(text: string | null, rows: ThresholdRow[] | null)
 
 // Compact map for the system prompt: every panel this role can see, with the
 // current vintage's provenance and whether a tool returns its data.
-export function dashboardMap(role: string | null, reality: DomainReality): string {
+// Customers' Winery tab shows only a "coming soon" message (web/index.html
+// renderTab): no panels, no winery data.
+export const WINERY_COMING_SOON = "Winery Data tab: coming soon for this user. It shows one short message that the page is coming soon, and no panels or winery data yet. If they ask about it, say warmly and plainly that the winery page is coming soon; do not describe winery panels, cellar readings or lots.";
+
+export function dashboardMap(role: string | null, reality: DomainReality, now: Date = new Date()): string {
   const cur = DASHBOARD_GUIDE.currentVintage;
   const lines: string[] = [];
   for (const tab of ["vineyard", "winery"] as const) {
     const ps = panelsFor(role, tab);
+    if (!ps.length && tab === "winery" && role !== "operator") lines.push(WINERY_COMING_SOON);
     if (!ps.length) continue;
     lines.push(`${tab === "vineyard" ? "Vineyard Data" : "Winery Data"} tab:`);
+    // Customers' Vineyard tab opens with the vineyard-year strip (not a panel).
+    if (tab === "vineyard" && role !== "operator") lines.push(vineyardStageEntry(now));
     for (const p of ps) {
       lines.push(`- ${p.title} [${p.id}, ${p.sectionLabel}, ${p.scope}]: ${provenance(p, cur, reality)}${p.tool ? "" : " · no data tool"}`);
     }
@@ -91,7 +99,7 @@ export function dashboardMap(role: string | null, reality: DomainReality): strin
   return lines.join("\n");
 }
 
-const SCOPE_LINE: Record<string, string> = {
+export const SCOPE_LINE: Record<string, string> = {
   "estate-wide": "Scope: estate-wide -- one series for the whole estate, no per-block values. Do not offer, describe or address per-block versions of it.",
   "per-block": "Scope: per block.",
   "cellar": "Scope: the cellar (barrel room), not the vineyard blocks.",
@@ -115,17 +123,17 @@ export function guideEntry(p: GuidePanel, reality: DomainReality, rows: Threshol
 
 export const DASHBOARD_RULES = `About the dashboard. The user is looking at the Mars Telemetry dashboard: a Vineyard Data tab, a Winery Data tab, and this chat (also available as a floating window over the data tabs). The dashboard map below lists the panels THIS user can see and where each panel's data really comes from for the current vintage. When the user asks about a chart, panel or tile ("this chart", "what am I looking at", a panel's name):
 - Explain it from the dashboard guide first: call get_dashboard_guide for the panel's full entry unless it is already in the dashboard context. Bring in data from a data tool after that, if it helps.
-- Say plainly where the data comes from, in the guide's words: measured records, modelled (Open-Meteo ECMWF IFS or ERA5-Land model output, not on-site sensors), estimated, or simulated. A simulated panel shows demonstration data, not measurements: say so, and never present its values as real conditions.
+- Say plainly where the data comes from, in the guide's words: on-site sensors (from 2026-11-13), measured records, modelled (the weather or soil model, not on-site sensors), or estimated. Never name a data vendor or model provider. There is no simulated data anywhere. A panel with no data for the selected vintage shows "Data not available for this vintage." (or, for the current vintage before its season, "No data yet."): say the data is not available, and never estimate or fill it in. On-site soil moisture is % VWC (percent volumetric water content; unit confirmed by the probe vendor, 2026-11-20): report the values as % VWC, unchanged.
 - If no data tool returns that panel's data, say so and say the panel is part of this dashboard. Never suggest a panel comes from an outside or unknown source.
 - If you offer a related measure instead (for example diurnal range or ET0 for a question about sunlight), say it is a different measure and that the link is your inference, not the same thing.
 - A panel that is not in the map is not on this user's dashboard: do not describe it or guess what it would show.
 - GDD against the harvest band: quote the server-computed harvest_band_position ("statement", or position and gap_gdd) exactly as given, from the GDD guide entry or a get_derived_series result. Never subtract GDD figures, compute a gap, a pace or a date to reach the band yourself. If the position is "unavailable", say the current figure is not available. For any other band or threshold, say below, within or above and quote both figures as given.
-- Offer per-block data only for series whose scope in the map or guide is "per-block". A series marked "estate-wide" (all climate, solar, wind, UV, ECMWF and ERA5-Land soil data) has no per-block values: never offer, suggest or describe a per-block version, and do not tie it to the user's block (no "for B2"), even when the user has one block.
+- Offer per-block data only for series whose scope in the map or guide is "per-block" (on-site soil moisture by depth is per block). A series marked "estate-wide" (all other climate: air temperature, humidity, precipitation, solar, wind, soil temperature, the model's soil moisture) has no per-block values: never offer, suggest or describe a per-block version, and do not tie it to the user's block (no "for B2"), even when the user has one block.
 The answer-support rules above still apply to everything you say about a panel.`;
 
 export const GUIDE_TOOL: Anthropic.Tool = {
   name: "get_dashboard_guide",
-  description: "The dashboard guide: what a panel on the user's Mars Telemetry dashboard shows, how to read it (thresholds and bands filled from the live settings), where its data comes from for each vintage (measured, modelled, estimated or simulated, in the panel's own words) and which data tool, if any, returns it. Pass panel_id (from the dashboard map) for one panel, or tab for every panel on a tab. Only panels this user can see are returned.",
+  description: "The dashboard guide: what a panel on the user's Mars Telemetry dashboard shows, how to read it (thresholds and bands filled from the live settings), where its data comes from for each vintage (measured, modelled or estimated, in the panel's own words, or not available) and which data tool, if any, returns it. Pass panel_id (from the dashboard map) for one panel, or tab for every panel on a tab. Only panels this user can see are returned.",
   input_schema: {
     type: "object",
     properties: {
@@ -150,6 +158,8 @@ export async function runGuideTool(
   const tab = input.tab === "vineyard" || input.tab === "winery" ? input.tab : null;
   if (!tab) return { content: "Pass panel_id, or tab ('vineyard' or 'winery').", isError: true };
   const ps = panelsFor(role, tab);
+  if (!ps.length && tab === "winery" && role !== "operator") return { content: WINERY_COMING_SOON, isError: false };
   const band = ps.some((p) => p.id === "gdd") ? await loadBandLine() : null;
-  return { content: ps.map((p) => guideEntry(p, reality, rows, p.id === "gdd" ? band : null)).join("\n\n"), isError: false };
+  const strip = tab === "vineyard" && role !== "operator" ? [vineyardStageEntry()] : [];
+  return { content: [...strip, ...ps.map((p) => guideEntry(p, reality, rows, p.id === "gdd" ? band : null))].join("\n\n"), isError: false };
 }

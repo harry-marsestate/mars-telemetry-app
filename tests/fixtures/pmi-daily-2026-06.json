@@ -1,0 +1,17 @@
+{
+  "note": "public.pmi_daily(2026) for 2026-06-20 .. 2026-07-01, computed on production daily_weather (dry run of migration 20261202120000, 2026-12-05). Real Pacific-day highs and lows (Open-Meteo ECMWF IFS, hourly).",
+  "rows": [
+    {"vintage":2026,"day":"2026-06-20T00:00:00+00:00","tmax_f":75.2,"tmin_f":47.3,"dmi":0.091,"pmi":5.594,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-21T00:00:00+00:00","tmax_f":81.8,"tmin_f":48.8,"dmi":0.083,"pmi":5.677,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-22T00:00:00+00:00","tmax_f":83.7,"tmin_f":49.4,"dmi":0.083,"pmi":5.760,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-23T00:00:00+00:00","tmax_f":84.7,"tmin_f":48.7,"dmi":0.083,"pmi":5.843,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-24T00:00:00+00:00","tmax_f":81.0,"tmin_f":48.1,"dmi":0.083,"pmi":5.926,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-25T00:00:00+00:00","tmax_f":81.4,"tmin_f":48.7,"dmi":0.083,"pmi":6.009,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-26T00:00:00+00:00","tmax_f":79.9,"tmin_f":50.5,"dmi":0.100,"pmi":6.109,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-27T00:00:00+00:00","tmax_f":77.1,"tmin_f":50.0,"dmi":0.100,"pmi":6.209,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-28T00:00:00+00:00","tmax_f":80.6,"tmin_f":51.3,"dmi":0.091,"pmi":6.300,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-29T00:00:00+00:00","tmax_f":84.7,"tmin_f":52.1,"dmi":0.091,"pmi":6.391,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-06-30T00:00:00+00:00","tmax_f":81.9,"tmin_f":53.3,"dmi":0.091,"pmi":6.482,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true},
+    {"vintage":2026,"day":"2026-07-01T00:00:00+00:00","tmax_f":83.1,"tmin_f":49.8,"dmi":0.083,"pmi":6.565,"no_dmi_reason":null,"in_season":true,"season_start":"2026-03-30","season_stop":"2026-08-25","season_expected_start":null,"season_estimated":true}
+  ]
+}

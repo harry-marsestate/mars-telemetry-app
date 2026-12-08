@@ -649,8 +649,8 @@ test("scripts/agent-keys.mjs generates/hashes/inserts nothing itself -- it calls
   }
 });
 
-test("web/index.html's Google re-auth asks for interactive account selection for the signed-in email", () => {
-  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+test("archive/classic-ui/index.html's Google re-auth asks for interactive account selection for the signed-in email", () => {
+  const html = readFileSync(new URL("../archive/classic-ui/index.html", import.meta.url), "utf8");
   const start = html.indexOf("function keysReauthWithGoogle");
   assert.ok(start > 0, "keysReauthWithGoogle() exists");
   const body = html.slice(start, html.indexOf("\n}\n", start));
@@ -659,8 +659,8 @@ test("web/index.html's Google re-auth asks for interactive account selection for
   assert.match(body, /login_hint:\s*session\.user\.email/, "pre-selects the signed-in admin's own account");
 });
 
-test("web/index.html never names key_hash, never reads the key tables directly, never logs the one-time key", () => {
-  const html = readFileSync(new URL("../web/index.html", import.meta.url), "utf8");
+test("archive/classic-ui/index.html never names key_hash, never reads the key tables directly, never logs the one-time key", () => {
+  const html = readFileSync(new URL("../archive/classic-ui/index.html", import.meta.url), "utf8");
   assert.doesNotMatch(html, /key_hash/);
   assert.doesNotMatch(html, /from\(['"]agent_api_key/);
   assert.doesNotMatch(html, /rpc\(['"]agent_key_/, "only the admin_* wrappers are callable");

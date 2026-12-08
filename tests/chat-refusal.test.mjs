@@ -1,7 +1,7 @@
 // A refusal (stop_reason "refusal"), possibly after some text streamed:
 // the server's done says refused and returns no turns (finish-turn.ts); the
 // browser replaces the partial text with a notice and keeps the question out
-// of chatHistory, so the refused turn is never replayed (web/index.html §8).
+// of chatHistory, so the refused turn is never replayed (archive/classic-ui/index.html §8).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';

@@ -1,0 +1,8 @@
+.rail{z-index:25}.rail-account{position:relative;margin-top:auto;padding-top:22px;border-top:1px solid var(--line)}
+.account-trigger{display:flex;align-items:center;gap:10px;width:100%;border:0;padding:10px 8px;text-align:left;color:var(--muted);font-size:11px}
+.account-trigger svg,.account-options svg{width:20px;height:20px;flex:none}.account-trigger b{margin-left:auto;font-size:14px;font-weight:400}
+.account-options{position:absolute;left:0;bottom:calc(100% - 10px);width:205px;padding:6px;background:var(--panel);border:1px solid var(--line);box-shadow:0 12px 32px #0008;z-index:30}
+.account-options[hidden]{display:none}.account-options button{display:flex;align-items:center;gap:12px;text-align:left;width:100%;border:0;padding:12px;font-size:11px;white-space:nowrap}.account-options button:last-child{border-top:1px solid var(--line);margin-top:4px}
+.rail-collapsed .rail-account{padding-top:14px;width:100%}.rail-collapsed .account-trigger{justify-content:center;padding:10px 0}.rail-collapsed .account-trigger>span,.rail-collapsed .account-trigger>b{display:none}.rail-collapsed .account-options{left:calc(100% + 8px);bottom:0}
+.account-dialog{width:min(420px,calc(100vw - 32px))}.account-dialog h2{font-size:24px}.account-dialog p{font-size:12px;color:var(--muted);margin:24px 0}.account-done{display:block;margin-left:auto}
+@media(max-width:800px){.platform:not(.rail-collapsed) .rail-account{grid-column:1/-1;margin-top:10px;padding:4px 0}.platform:not(.rail-collapsed) .account-trigger{width:auto;min-width:135px}.platform:not(.rail-collapsed) .account-options{bottom:auto;top:100%}}

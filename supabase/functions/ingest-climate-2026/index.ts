@@ -2,10 +2,11 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { summarizeClimate, withIngestionLog } from "../_shared/ingestion-log.ts";
 import {
-  archiveUrl, ELEVATION_M, fetchWindowEnd, fetchWithEndFallback, isEndDateOutOfRange, lastCompletePacificDay,
-  harvestVintage, lastElapsedHourMs, stampUtc, vintageRanges,
+  archiveUrl, fetchWindowEnd, fetchWithEndFallback, lastCompletePacificDay,
+  harvestVintage, lastElapsedHourMs, vintageRanges,
   CLIMATE_SOURCES, type ClimateSource, requestedModel,
 } from "./window.ts";
+import { buildRows, fetchHourly, type OpenMeteoResponse } from "./core.ts";
 
 // Daily real-2026-climate ingestion. Ports ingestion/open_meteo/client.py +
 // backfill_phase1.py/backfill_climate_round2.py's fetch/scale/upsert logic
@@ -71,8 +72,8 @@ async function sync(req: Request, ctx: any): Promise<Response> {
       // The cutoff above trims anything not yet elapsed.
       const fetchEnd = fetchWindowEnd(endStr, runAt);
 
-      // Each hour's vintage follows the harvest-year rule (harvestVintage:
-      // Nov 1 Pacific starts next year's vintage). Guard, fail-loud: an hour
+      // Each hour's vintage is its Pacific calendar year (harvestVintage,
+      // _shared/vintage.ts). Guard, fail-loud: an hour
       // whose vintage isn't in public.vintages is NOT written and the run
       // reports an error naming it -- adding a vintage is a deliberate step.
       const { data: vintageRows, error: vintageErr } = await ctx.supabaseAdmin.from("vintages").select("vintage");
@@ -109,7 +110,7 @@ async function sync(req: Request, ctx: any): Promise<Response> {
       const anyWritten = Object.values(results).some((r) => r.written > 0);
       let refreshError: string | undefined;
       // One refresh per vintage the window touches (a window can straddle
-      // Nov 1); a vintage not in public.vintages had nothing written, so it
+      // Jan 1); a vintage not in public.vintages had nothing written, so it
       // is skipped here (its hours are already reported as an error).
       const refreshed: { vintage: number; start: string; end: string }[] = [];
       if (anyWritten && startStr <= refreshEnd) {
@@ -127,8 +128,10 @@ async function sync(req: Request, ctx: any): Promise<Response> {
         }
       }
 
-      const { data: asOf, error: asOfErr } = await ctx.supabaseAdmin.rpc("real_climate_as_of_2026");
-      if (asOfErr) console.error("ingest-climate-2026: could not read real_climate_as_of_2026", asOfErr);
+      // The current vintage's as-of (real_climate_as_of_2026() answered 2026
+      // only, so from 1 Jan 2027 it would have kept reporting 2026).
+      const { data: asOf, error: asOfErr } = await ctx.supabaseAdmin.rpc("real_climate_as_of", { p_vintage: harvestVintage(runAt.getTime()) });
+      if (asOfErr) console.error("ingest-climate-2026: could not read real_climate_as_of", asOfErr);
 
       const anyError = Object.values(results).some((r) => r.error) || !!refreshError;
       return Response.json({
@@ -153,7 +156,7 @@ async function sync(req: Request, ctx: any): Promise<Response> {
       }, { status: anyError ? 207 : 200 });
     } catch (err) {
       // Whatever failed, however early -- log it and leave the DB (and
-      // therefore real_climate_as_of_2026()) exactly as the last
+      // therefore real_climate_as_of()) exactly as the last
       // successful run left it. Nothing here ever deletes or blanks a
       // prior day's row, so a thrown error before any upsert runs is
       // always safe to just log and return from.
@@ -162,34 +165,6 @@ async function sync(req: Request, ctx: any): Promise<Response> {
     }
 }
 
-
-interface OpenMeteoResponse {
-  elevation?: number;
-  utc_offset_seconds?: number;
-  hourly?: { time: string[]; [key: string]: unknown };
-}
-
-async function fetchHourly(
-  startDate: string, endDate: string, hourlyVars: string[], models?: string,
-): Promise<{ data?: OpenMeteoResponse; error?: string; outOfRange?: boolean }> {
-  try {
-    const resp = await fetch(archiveUrl(startDate, endDate, hourlyVars, models));
-    if (!resp.ok) {
-      const text = await resp.text();
-      return { error: `Open-Meteo ${resp.status}: ${text}`, outOfRange: isEndDateOutOfRange(resp.status, text) };
-    }
-    const data: OpenMeteoResponse = await resp.json();
-    if (data.elevation == null || Math.abs(data.elevation - ELEVATION_M) > 1) {
-      return { error: `elevation mismatch: got ${data.elevation}, expected ${ELEVATION_M} -- refusing to ingest` };
-    }
-    if (data.utc_offset_seconds !== 0) {
-      return { error: `utc_offset_seconds is ${data.utc_offset_seconds}, expected 0 for timezone=UTC -- refusing to ingest` };
-    }
-    return { data };
-  } catch (err) {
-    return { error: String(err) };
-  }
-}
 
 interface MetricResult { written: number; nulls: number; future_skipped?: number; unknown_vintage?: number; vintages?: number[]; error?: string }
 
@@ -201,27 +176,10 @@ async function upsertMetric(
   source: ClimateSource,
 ) {
   try {
-    const times = data.hourly?.time ?? [];
-    const values = (data.hourly?.[variable] as (number | null)[] | undefined) ?? [];
-    const rows: { metric_key: string; sensor_id: string; block_id: null; tank_id: null; recorded_at: string; value: number; source_system: string; vintage: number }[] = [];
-    let nulls = 0, futureSkipped = 0, unknownVintage = 0;
-    const missing = new Set<number>(), written = new Set<number>();
-    for (let i = 0; i < times.length; i++) {
-      const recordedAt = stampUtc(times[i]);
-      if (Date.parse(recordedAt) > cutoffMs) { futureSkipped++; continue; }
-      // Harvest-year vintage; refuse (loudly) a vintage public.vintages lacks.
-      const vintage = harvestVintage(Date.parse(recordedAt));
-      if (!knownVintages.has(vintage)) { unknownVintage++; missing.add(vintage); continue; }
-      const v = values[i];
-      if (v == null) { nulls++; continue; }
-      written.add(vintage);
-      rows.push({
-        metric_key: metricKey, sensor_id: source.sensor_id, block_id: null, tank_id: null,
-        recorded_at: recordedAt, value: v * scale, source_system: source.source_system, vintage,
-      });
-    }
+    const { rows, nulls, futureSkipped, unknownVintage, missing, written } =
+      buildRows(data, variable, metricKey, scale, source, knownVintages, cutoffMs);
     const vintageError = unknownVintage
-      ? `${unknownVintage} hour(s) belong to vintage ${[...missing].sort().join(", ")} (harvest-year rule), which is not in public.vintages -- NOT written; add the vintage (docs/SECURITY.md)`
+      ? `${unknownVintage} hour(s) belong to vintage ${[...missing].sort().join(", ")} (calendar-year rule), which is not in public.vintages -- NOT written; add the vintage (docs/SECURITY.md)`
       : undefined;
     const vintages = [...written].sort();
     if (rows.length === 0) {

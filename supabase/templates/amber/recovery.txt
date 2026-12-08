@@ -1,0 +1,22 @@
+Mars Telemetry
+
+Mars Estate · Howell Mountain
+
+Account / Password
+
+Reset your password
+
+You asked to reset your password for Mars Telemetry, the private vineyard data dashboard for Mars Estate, Howell Mountain.
+
+[Choose a new password &rarr;]({{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery)
+
+Button not working? Copy this link into your browser:
+{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=recovery
+
+The link expires in 15 minutes and works once.
+
+If you didn't ask for this, you can ignore this email. Your password won't change.
+
+[TELEMETRY.MARSESTATES.COM](https://telemetry.marsestates.com)
+
+Sent to {{ .Email }} because of a request on Mars Telemetry.

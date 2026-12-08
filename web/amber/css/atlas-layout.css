@@ -1,0 +1,24 @@
+.rail-toggle{align-self:flex-end;min-width:36px;min-height:36px;margin:-15px -5px 15px 0;padding:0;font-size:24px;line-height:1;border-color:transparent}
+.platform.rail-collapsed{grid-template-columns:58px minmax(0,1fr)}
+.rail-collapsed .rail{padding:20px 7px;display:flex;height:100svh;position:sticky;top:0;gap:0}
+.rail-collapsed .rail-toggle{align-self:center;margin:-5px 0 25px;font-size:18px;min-width:42px}
+.rail-collapsed .rail .brand,.rail-collapsed .rail-caption,.rail-collapsed .rail-bottom{display:none}
+.rail-collapsed .rail nav{display:flex;flex-direction:column;margin:0;gap:10px}
+.rail-collapsed .rail nav a{padding:12px 5px;min-height:44px;justify-content:center;flex:none}
+.rail-collapsed .rail nav a>.nav-label,.rail-collapsed .rail nav a>b{display:none}
+.rail-collapsed .rail nav a:before{display:none}.rail .nav-icon{width:21px;height:24px;flex:none;display:block}.rail-collapsed .rail .nav-icon{width:24px;height:24px}.rail nav a{gap:8px}.rail nav .nav-label{white-space:nowrap}
+.atlas-mode{height:100svh;min-height:0;overflow:hidden}
+.atlas-mode .workspace{min-height:0;height:100svh;display:flex;flex-direction:column}
+.atlas-mode .topbar,.atlas-mode .platform-footer{display:none}
+.atlas-mode .workspace main{padding:0;margin:0;max-width:none;flex:1;min-height:0}
+.atlas-mode .dedicated-atlas{border:0;height:100%;display:flex;flex-direction:column;min-height:0}
+.atlas-toolbar{height:52px;flex-shrink:0;display:flex;align-items:center;gap:24px;padding:0 20px;border-bottom:1px solid var(--line);background:#171009}
+.atlas-toolbar>a{font-size:8px;color:var(--muted)}.atlas-toolbar h2{font:400 10px 'IBM Plex Mono',monospace;letter-spacing:1.4px}
+.atlas-tools{margin-left:auto;position:relative;z-index:10}.atlas-tools summary{cursor:pointer;font-size:8px;padding:12px 0;letter-spacing:.6px;min-height:40px;display:flex;align-items:center;gap:9px}.atlas-tools summary:after{content:'＋'}.atlas-tools[open] summary:after{content:'−'}
+.atlas-tools .atlas-actions{position:absolute;right:0;top:100%;width:230px;background:#171009;border:1px solid var(--line);padding:8px;display:grid;gap:4px;box-shadow:0 15px 40px #0008}.atlas-tools button{text-align:left;min-height:40px;border:0}
+.atlas-mode #estate-atlas{height:auto!important;flex:1;min-height:0;width:100%;display:block;border:0}
+@media(max-width:800px){
+ .platform.rail-collapsed{display:grid}.rail:not(.rail-collapsed .rail) .rail-toggle{position:absolute;left:16px;top:15px;margin:0}.platform:not(.rail-collapsed) .rail .brand{margin-left:48px}
+ .atlas-mode:not(.rail-collapsed){display:flex;flex-direction:column}.atlas-mode:not(.rail-collapsed) .rail{flex-shrink:0}.atlas-mode:not(.rail-collapsed) .workspace{height:auto;flex:1;min-height:0}
+ .atlas-toolbar{padding:0 12px;gap:14px}.atlas-toolbar h2{font-size:8px}.atlas-tools summary{font-size:7px}.atlas-toolbar>a{font-size:7px}
+}

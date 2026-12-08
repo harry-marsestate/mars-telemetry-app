@@ -79,6 +79,8 @@ export const RPC_DEPENDENCIES: Readonly<Record<string, string>> = {
   real_data_sources: "Read by series_bucketed()'s real-over-mock precedence.",
   metric_registry: "Read by sensor_readings' RLS policy (metric_key, min_role).",
   anomaly_thresholds: "Read by anomalies_eval().",
+  pmi_dmi_table: "Read by pmi_dmi_for() (inside pmi_daily()): UC IPM Table 1, the daily mildew index per temperature bin (20261202120000).",
+  pmi_season_dates: "Read by pmi_season() (inside pmi_daily()): the estimated Powdery Mildew Index season per vintage (20261202120000).",
 };
 
 // Functions the tool path calls through the adapter's rpc() (as mcp_reader),
@@ -88,6 +90,7 @@ export const RPCS: Readonly<Record<string, string>> = {
   domain_reality: "SECURITY DEFINER, caller-independent real/simulated classification; resolved exactly as chat does.",
   series_bucketed: "SECURITY INVOKER time-bucketed sensor series (get_series); caller's RLS applies.",
   anomalies_eval: "SECURITY INVOKER anomaly rule evaluation (get_anomalies); caller's RLS applies.",
+  pmi_daily: "SECURITY INVOKER (20261202120000): daily mildew index and running Powdery Mildew Index for one vintage (get_derived_series); reads daily_weather, pmi_dmi_table, pmi_season_dates under the caller's RLS.",
   chat_lot_analyses_scope: "SECURITY INVOKER (20261007120000): get_lot_analyses' full match set -- per-lot counts/ranges, total, analysis types, ETS pointer -- as one jsonb value; reads lot_analyses, lot_canonical_map, lab_samples_current, lab_results_current, ets_lot_bridge under the caller's RLS.",
   chat_ets_winery_scope: "SECURITY INVOKER (20261007120000): get_wine_lab_results' full match set -- samples, result total, analysis codes, vineyard/InnoVint pointers -- as one jsonb value; reads lab_samples_current, lab_results_current, ets_lot_bridge, lot_analyses under the caller's RLS.",
   health_system_status: "SECURITY DEFINER, operator accounts only: latest run per producer + the P4 self-check (get_system_health). EXECUTE for mcp_reader only.",

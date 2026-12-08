@@ -1,5 +1,6 @@
 import { DASHBOARD_GUIDE, type GuidePanel } from "../_shared/dashboard-guide.generated.ts";
-import { findPanel, guideEntry, panelsFor, type ThresholdRow } from "./dashboard-guide.ts";
+import { findPanel, guideEntry, panelsFor, type ThresholdRow, WINERY_COMING_SOON } from "./dashboard-guide.ts";
+import { VINEYARD_STAGE_TITLE } from "../_shared/vineyard-stage.ts";
 import type { DomainReality } from "./tools.ts";
 
 // What the user is looking at, sent by the browser with each question
@@ -58,12 +59,14 @@ export function contextText(ctx: DashboardContext, role: string | null, reality:
     : `The user is looking at the ${tabName} tab${ctx.surface === "widget" ? " and asked from the floating chat window" : ""}, with these filters:`;
   const blocks = !ctx.blocks.length ? "blocks: not confirmed" : ctx.allBlocks ? `blocks: all of theirs (${ctx.blocks.join(", ")})` : `blocks: ${ctx.blocks.join(", ")}`;
   const vint = ctx.vintages.length ? `vintage${ctx.vintages.length > 1 ? "s" : ""}: ${ctx.vintages.join(", ")}` : "vintage: not given";
-  const visible = panelsFor(role, ctx.tab).map((p) => p.title).join("; ");
+  // Customers' Vineyard tab opens with the vineyard-year strip (dashboard map).
+  const strip = ctx.tab === "vineyard" && role !== "operator" ? [VINEYARD_STAGE_TITLE] : [];
+  const visible = [...strip, ...panelsFor(role, ctx.tab).map((p) => p.title)].join("; ");
   const lines = [
     "<dashboard_context>",
     where,
     `${blocks} · ${vint}`,
-    `Panels on that tab this user can see: ${visible}.`,
+    visible ? `Panels on that tab this user can see: ${visible}.` : ctx.tab === "winery" ? WINERY_COMING_SOON : "No panels on that tab for this user.",
   ];
   if (ctx.panel) {
     const view = ctx.range ? ` (${RANGE_WORDS[ctx.range]}${ctx.scrollDays ? `, scrolled back ${ctx.scrollDays} days` : ""})` : "";

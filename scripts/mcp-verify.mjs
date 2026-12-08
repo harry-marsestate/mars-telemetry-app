@@ -234,7 +234,8 @@ await withDb(async (db) => {
     out(`  as ${uid.slice(0, 8)}: auth.uid()=${who.uid} current_role_name()=${who.role} is_admin_user()=${who.admin} current_data_mode()=${who.mode}`);
 
     const berrySql = `select block_id, collected_on::text, vintage, brix, ph, titratable_acidity, l_malic_acid, glucose_fructose,
-                             berry_weight_g, berry_volume_ml, berry_volume_variability_pct, sugar_per_berry_mg
+                             berry_weight_g, berry_volume_ml, berry_volume_variability_pct, sugar_per_berry_mg,
+                             lab_sample_no, collected_on_source, collected_on_inferred -- the provenance fields the tool returns since 2026-10-07
                         from public.berry_maturity_by_block where vintage = 2026 order by block_id, collected_on`;
     const dbBerry = await asUser(db, uid, berrySql);
     const mcpBerry = JSON.parse(payloadOf(outputs[`${uid}:get_berry_maturity`]));

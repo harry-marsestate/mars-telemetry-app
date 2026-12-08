@@ -285,7 +285,7 @@ test("5: rates are computed server-side -- 3.2 Brix over 28 days is +0.114/day, 
 test("5: GDD gained per period comes from the tool (the assistant said +81; the week gained +73.9)", async () => {
   const days = [["2026-09-01", 2194.4], ["2026-09-08", 2268.3]].map(([d, g]) => ({ vintage: 2026, day: `${d}T00:00:00+00:00`, gdd_cumulative_calibrated: g, dtr_f: 30, vpd_kpa: 1, vpd_peak_kpa: 2, et0_in: 0.2 }));
   const r = await run(fake({ daily_derived: days }), "get_derived_series", { vintage: 2026, start_date: "2026-09-01", end_date: "2026-09-08" });
-  assert.match(r.content, /GDD \(uncalibrated\) 2194\.4 on September 1, 2026 -> 2268\.3 on September 8, 2026: \+73\.9 over 7 days = \+10\.6\/day/);
+  assert.match(r.content, /GDD \(provisionally calibrated\) 2194\.4 on September 1, 2026 -> 2268\.3 on September 8, 2026: \+73\.9 over 7 days = \+10\.6\/day/);
 });
 
 test("5: the no-causal-claims rule is in the system prompt and the MCP instructions", () => {
@@ -323,7 +323,7 @@ test("lot readings are labelled by their Pacific date (a 5 pm PDT reading is not
 test("coverage: winery samples are not reported as a vintage's berry sampling", async () => {
   const samples = [{ vintage: 2022, sample_type: "wine" }, { vintage: 2022, sample_type: "stability_trial" }, { vintage: 2025, sample_type: "berry_smoke" }, { vintage: 2025, sample_type: "wine" }];
   const r = await run(fake({ berry_maturity_by_block: [], lab_samples_current: samples }), "get_berry_maturity", {});
-  assert.match(r.content, /2022: no berry sampling of any kind -- genuinely absent, not simulated\./);
+  assert.match(r.content, /2022: no berry sampling of any kind -- the data is not available\./);
   assert.match(r.content, /2025: no maturity\/ripening panel -- that vintage's only berry sampling was smoke-taint screening \(see get_smoke_markers\)/);
 });
 
@@ -402,7 +402,7 @@ test("sweep 3: a lot code that exists only on a vessel points to get_vessels; a 
   const wine = await run(fake({ lab_samples_current: [], vessels }, { chat_ets_winery_scope: etsScope() }), "get_wine_lab_results", { lot_code: "XMAWHITELEES" });
   assert.match(wine.content, want);
   const unknown = await run(fake({ lot_canonical_map: [], lot_analyses: [], lab_samples_current: [], vessels }, { chat_lot_analyses_scope: lotScope() }), "get_lot_analyses", { lot_code: "NO-SUCH-LOT" });
-  assert.match(unknown.content, /genuinely absent in both sources/);
+  assert.match(unknown.content, /the data is not available in either source/);
 });
 
 test("sweep: descriptions tell the model about cross-source variants, reissues and vessel pointers", () => {

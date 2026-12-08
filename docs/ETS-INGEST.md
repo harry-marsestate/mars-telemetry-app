@@ -110,7 +110,7 @@ value (`< n`, below the detection limit) is stored as `result_operator '<'`,
 
 These analytes are quarantined as "unknown analyte" if they arrive. Winery
 samples keep the **wine's** vintage, which comes from the lot code (for
-example `MA23*` → 2023). The harvest-year rule cannot derive that, so they
+example `MA23*` → 2023). The vintage rule (sample date) cannot derive that, so they
 stay with the reviewed CSV path. See `parse_winery.py` `_SAMPLE_META`.
 
 - **Ethanol:** `ethanol_at_20c` and `ethanol_at_60f` (% vol).
@@ -140,7 +140,7 @@ generated from `parse.py`.
 | `sample_type` | listed per sample number | from the analytes: all maturity → `berry_maturity`, all smoke → `berry_smoke`; a mix is quarantined |
 | `collected_on` / `_source` | the description's embedded date (`description`), else the receipt date decoded from the sample number (`inferred_from_receipt`) | `sample_date` / `report` |
 | `received_on` | decoded from the sample number (`[Y][MM][DD][seq]`) | the Pacific date of `received_at` |
-| `vintage` | berry: `collected_on.year`; winery: from the lot code | `public.harvest_vintage(sample_date at 12:00 Pacific)`: the harvest-year rule (Nov 1 Pacific starts the next vintage). The vintage must exist in `public.vintages`. For August–October berry samples this equals the calendar year, so the two paths agree. |
+| `vintage` | berry: `vintage_of(collected_on)`; **winery (wine, ferment, trial, must): from the lot code, never the sample date** (`parse_winery.py` `_SAMPLE_META`) | `public.harvest_vintage(sample_date at 12:00 Pacific)`: the vintage rule, Nov 1 - Oct 31 (migration `20261118130000`). Berry analytes only: winery analytes are refused, so a wine sample never gets a date-rule vintage (`tests/ets-wine-vintage.test.mjs`, `tests/ets-ingest-sql.test.mjs`). The vintage must exist in `public.vintages`. Both paths use the same rule for berry samples. |
 | `fruit_source` | `estate` (berry) | `estate` |
 | `source_system` / `source_file` | `ets_labs` / CSV file name | `ets_labs` / `ets_pdf_email` |
 | `reissue_of` | base number for lettered reissues | always null (lettered numbers are quarantined) |
@@ -302,6 +302,6 @@ python3 -c "import csv,json,sys;sys.path.insert(0,'ingestion');from ets_labs.par
 4. **Lettered sample numbers are always quarantined.** Reissues therefore need
    an operator step.
 5. **Winery samples are not accepted.** Their vintage cannot come from the
-   harvest-year rule.
+   vintage rule (the sample date's calendar year).
 6. **`BUCKET FERMENT`-style samples are quarantined** unless the payload names
    a block. Even then they are typed `berry_smoke`, not `trial_ferment`.

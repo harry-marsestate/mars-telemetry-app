@@ -1,6 +1,11 @@
 # P3 of the nightly health checks (docs/SECURITY.md, "Nightly health checks"):
 # the dashboard as three synthetic users, in a real Chrome, compared with the
-# MCP gateway; results recorded as health_writer. 12:17 UTC, after P1 (12:00)
+# MCP gateway; results recorded as health_writer. UI-aware (docs/UI-SWITCH.md,
+# "The daily checks"): P3 detects which UI production "/" serves (classic, or
+# Amber after go) and tests it; while the other UI exists it tests that too
+# (Amber operator-only while its pre-go gate is on), plus cheap Amber checks
+# (page and assets, engine sync --check, gate state, approved strings) and
+# classic's "/" bytes while classic is the default. No input or secret changes. 12:17 UTC, after P1 (12:00)
 # and P2 (12:10), finished well before the 12:40 prune. 12:17, off the busy
 # :00/:20 slots; a pg_cron job dispatches it at 12:35 if GitHub skipped it.
 #

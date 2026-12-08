@@ -26,7 +26,7 @@
 //   node scripts/mcp-parity.mjs compare --in <file> --browser <browser-results.json>
 //   node scripts/mcp-parity.mjs replay  --in <file> --email <synthetic user email> --out <results.json>
 //       Same replay as `snippet`, from Node instead of a browser tab: the real
-//       supabase-js (the version web/index.html pins; `npm i --no-save
+//       supabase-js (the version archive/classic-ui/index.html pins; `npm i --no-save
 //       @supabase/supabase-js@2.117.2` in scripts/ first) against the live REST
 //       API, signed in as one of the SYNTHETIC health-check users only, via an
 //       admin-generated magic link verified on the spot (nothing is emailed, no

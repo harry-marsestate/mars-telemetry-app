@@ -87,7 +87,11 @@ export async function fetchTierAMetrics(
     const { data, error } = await sb
       .from("daily_derived")
       .select("day, gdd_day_calibrated, dtr_f_calibrated, vpd_kpa, vpd_peak_kpa, et0_in")
-      .eq("vintage", v);
+      .eq("vintage", v)
+      // The growing season only, like the raw metrics above: daily_derived
+      // holds every day of the year since 20261111120000.
+      .gte("day", `${v}-${SEASON_START_MONTH_DAY}T00:00:00Z`)
+      .lt("day", `${v}-${SEASON_END_MONTH_DAY}T00:00:00Z`);
     if (error) { console.error(`fetchTierAMetrics: daily_derived(${v})`, error); continue; }
     const cols: Record<string, string> = {
       gdd_day: "gdd_day_calibrated", dtr: "dtr_f_calibrated",

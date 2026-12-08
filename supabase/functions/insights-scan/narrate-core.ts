@@ -8,7 +8,8 @@
 export const BANNED_DIRECTIONAL_WORDS = ["correlated", "significant", "predicts", "drives", "because"];
 // Words that would present modelled estate-wide climate/soil data as on-site
 // measurements. Checked in every kept narration (the prompt says the same).
-export const PROVENANCE_WORDS = ["probe", "sensor", "weather station"];
+// Vendor names too: customers never see a data vendor or model provider (Picovale phase 2).
+export const PROVENANCE_WORDS = ["probe", "sensor", "weather station", "Open-Meteo", "ECMWF", "ERA5", "Picovale"];
 const bannedPhrase = BANNED_DIRECTIONAL_WORDS.slice(0, -1).map((w) => `"${w},"`).join(" ")
   + ` or "${BANNED_DIRECTIONAL_WORDS[BANNED_DIRECTIONAL_WORDS.length - 1]}."`;
 
@@ -27,7 +28,7 @@ For each finding, do two things:
 
 Ground every statement in the finding's own numbers. Name the block and vintage when the finding is scoped to them. Prefer the concrete over the general.
 
-Climate and soil inputs are modelled estate-wide data (ECMWF weather, ERA5-Land soil), not on-site sensors, so never describe them as probes, sensors, stations or measurements taken at the estate.
+Climate and soil inputs are modelled estate-wide data (a weather model and a soil model), not on-site sensors, so never describe them as probes, sensors, stations or measurements taken at the estate. Never name a data vendor or model provider.
 
 Never state a finding more confidently than its confidence label allows:
 - reproduced: held in at least three of four seasons. You may describe it as a consistent pattern.

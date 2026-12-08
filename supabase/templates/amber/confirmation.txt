@@ -1,0 +1,28 @@
+Mars Telemetry
+
+Mars Estate · Howell Mountain
+
+Account / Confirm email
+
+Confirm your email
+
+You asked to create an account or sign in on Mars Telemetry, the private vineyard data dashboard for Mars Estate, Howell Mountain. Confirm this email address to finish.
+
+[Confirm my email &rarr;]({{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=signup)
+
+Button not working? Copy this link into your browser:
+{{ .SiteURL }}/?token_hash={{ .TokenHash }}&type=signup
+
+Signing in with the mailing list option? Enter this code instead:
+
+Sign-in code
+
+{{ .Token }}
+
+The link and code expire in 15 minutes.
+
+If you didn't ask for this, you can ignore this email.
+
+[TELEMETRY.MARSESTATES.COM](https://telemetry.marsestates.com)
+
+Sent to {{ .Email }} because of a request on Mars Telemetry.

@@ -134,6 +134,17 @@ for (const rel of Object.keys(RELATIONS)) if (!found.has(rel)) console.log(`    
 // only inside the SECURITY INVOKER functions / RLS policies) must be
 // column-level: no table-wide SELECT on sensor_readings & co.
 const MIGRATIONS_DIR = new URL("../supabase/migrations/", import.meta.url);
+// Known internal helpers: mcp_reader needs EXECUTE on these because allowlisted
+// RPCs it calls (series_bucketed, domain_reality, anomalies_eval,
+// real_climate_as_of; latest_reading too, for the dashboard) call them, and an
+// invoker-rights call runs with mcp_reader's own privileges. The gateway never calls them directly and
+// they return no readings: metric keys, cutover timestamps, counts or a yes/no.
+// Signed-out (anon/PUBLIC) EXECUTE is revoked on all four
+// (20261124120000_revoke_public_execute_helpers.sql; owner-approved 2026-11-21).
+// pmi_dmi_for and pmi_season (20261202120000) are called by the allowlisted
+// pmi_daily(); they return a table lookup value and two estimated season dates,
+// not readings. PUBLIC/anon EXECUTE revoked in that migration.
+const INTERNAL_HELPERS = new Set(["reading_in_force", "metric_source_cutovers", "real_climate_as_of_ts", "real_metric_vintage_counts_min", "pmi_dmi_for", "pmi_season"]);
 const granted = new Map(); // relation -> Set of "*" or column names
 const grantSites = [];
 for (const f of readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).sort()) {
@@ -149,7 +160,7 @@ for (const f of readdirSync(MIGRATIONS_DIR).filter((f) => f.endsWith(".sql")).so
   }
   if (/grant\s+(insert|update|delete|truncate|all)\b[^;]*to\s+[^;]*\bmcp_(reader|gateway)\b/i.test(sqlText)) failures.push(`${f}: a write/ALL privilege is granted to an mcp role`);
   for (const m of sqlText.matchAll(/grant\s+execute\s+on\s+function\s+(?:public\.)?([a-z_][a-z0-9_]*)\s*\([^)]*\)\s+to\s+([^;]*?)\s*;/gi)) {
-    if (/\bmcp_reader\b/i.test(m[2]) && !(m[1] in RELATIONS)) failures.push(`${f}: EXECUTE on ${m[1]}() granted to mcp_reader but it is not an allowlisted RPC`);
+    if (/\bmcp_reader\b/i.test(m[2]) && !(m[1] in RELATIONS) && !INTERNAL_HELPERS.has(m[1])) failures.push(`${f}: EXECUTE on ${m[1]}() granted to mcp_reader but it is not an allowlisted RPC`);
   }
   if (/on\s+all\s+tables[^;]*\bmcp_(reader|gateway)\b/i.test(sqlText)) failures.push(`${f}: blanket 'on all tables' grant to an mcp role`);
   if (/alter\s+default\s+privileges[^;]*\bmcp_(reader|gateway)\b/i.test(sqlText)) failures.push(`${f}: default privileges for an mcp role`);

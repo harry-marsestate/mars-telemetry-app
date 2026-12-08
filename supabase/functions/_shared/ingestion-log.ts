@@ -34,7 +34,7 @@ export function runStatus(httpStatus: number, body: unknown): RunStatus {
 
 export async function withIngestionLog(
   ctx: { supabaseAdmin: { rpc: Rpc } },
-  asset: "ingest-innovint" | "ingest-climate-2026" | "ingest-ets-report",
+  asset: "ingest-innovint" | "ingest-climate-2026" | "ingest-ets-report" | "ingest-marsestates-site" | "ingest-picovale" | "feedback-digest" | "ingest-labour-invoices",
   run: () => Promise<Response>,
   summarize: (body: unknown) => RunSummary,
 ): Promise<Response> {
@@ -124,6 +124,23 @@ export function summarizeClimate(body: unknown): RunSummary {
   };
 }
 
+// ingest-picovale's JSON response -> a run summary. rows_written counts NEW
+// landing rows (re-pulled rows are no-ops); per-station detail feeds the P1
+// freshness/completeness classification (pipeline vs station/site gap).
+export function summarizePicovale(body: unknown): RunSummary {
+  // deno-lint-ignore no-explicit-any
+  const b = body as any;
+  if (!b || typeof b !== "object") return { error: "no JSON response body" };
+  // deno-lint-ignore no-explicit-any
+  const st = Object.entries(b.stations ?? {}) as [string, any][];
+  const errors = st.filter(([, v]) => v?.error).map(([k, v]) => `${k}: ${v.error}`);
+  return {
+    rows_written: typeof b.rows_written === "number" ? b.rows_written : null,
+    error: b.reason ? `${b.reason}${b.detail ? `: ${b.detail}` : ""}` : (errors.join("; ").slice(0, 2000) || null),
+    detail: { stations: Object.fromEntries(st) },
+  };
+}
+
 // ingest-ets-report's JSON response -> a run summary. One run is one report
 // sample (or a heartbeat); rows_written counts analytes written, quarantined
 // ones are in detail.
@@ -142,6 +159,62 @@ export function summarizeEtsReport(body: unknown): RunSummary {
       sample_reason: b.sample?.reason ?? null,
       written: b.written ?? null,
       quarantined: b.quarantined ?? null,
+    },
+  };
+}
+
+// ingest-labour-invoices' JSON response -> a run summary. rows_written counts
+// labour_actuals + labour_invoice_fees rows written (0 for a dry run, a
+// heartbeat or an unchanged re-send). detail.dry_run is what P1 uses to tell
+// a real import from a dry run; no amounts or line text are logged.
+export function summarizeLabourInvoices(body: unknown): RunSummary {
+  // deno-lint-ignore no-explicit-any
+  const b = body as any;
+  if (!b || typeof b !== "object") return { error: "no JSON response body" };
+  const errs = Array.isArray(b.errors) ? b.errors : [];
+  return {
+    rows_written: typeof b.written?.total === "number" ? b.written.total : null,
+    error: b.ok === false
+      ? `${b.decision ?? "refused"}: ${[...new Set(errs.map((e: { code?: string }) => String(e?.code)))].join(", ") || "no reason"}`.slice(0, 2000)
+      : null,
+    detail: {
+      run_id: b.run_id ?? null,
+      decision: b.decision ?? null,
+      dry_run: b.dry_run === true,
+      heartbeat: b.heartbeat === true || undefined,
+      period_month: b.period_month ?? null,
+      // PDF-path runs say so (docs/LABOUR-INVOICE-INGEST.md, "PDF path"); workbook runs log as before.
+      backup: b.backup === "pdf_job_detail" ? "pdf_job_detail" : undefined,
+      rounding_allowance: Array.isArray(b.rounding_allowance) && b.rounding_allowance.length ? b.rounding_allowance.map((x: { invoice_number?: string; difference?: number }) => ({ invoice_number: x.invoice_number, difference: x.difference })) : undefined,
+      invoices: Array.isArray(b.invoices)
+        ? b.invoices.map((i: { invoice_number?: string; action?: string }) => ({ invoice_number: i.invoice_number, action: i.action }))
+        : null,
+      written: b.written ?? null,
+      quarantined: b.quarantined ?? null,
+    },
+  };
+}
+
+// ingest-marsestates-site's JSON response -> a run summary. rows_written is
+// chunks written (0 when every page was unchanged); detail has counts and the
+// paths that failed, never page text.
+export function summarizeSite(body: unknown): RunSummary {
+  // deno-lint-ignore no-explicit-any
+  const b = body as any;
+  if (!b || typeof b !== "object") return { error: "no JSON response body" };
+  const errs = Array.isArray(b.errors) ? b.errors : [];
+  return {
+    rows_written: typeof b.applied?.chunks_written === "number" ? b.applied.chunks_written : null,
+    error: b.ok === false ? String(b.reason ?? "failed") : errs.length ? errs.map((e: { path?: string; reason?: string }) => `${e.path}: ${e.reason}`).join("; ") : null,
+    detail: {
+      pages_fetched: b.pages_fetched ?? null,
+      chunks: b.chunks ?? null,
+      gone: b.gone ?? null,
+      skipped_by_robots: b.skipped_by_robots ?? null,
+      complete: b.complete ?? null,
+      applied: b.applied ?? null,
+      shape_problems: b.shape_problems ?? null,
+      duration_ms: b.duration_ms ?? null,
     },
   };
 }

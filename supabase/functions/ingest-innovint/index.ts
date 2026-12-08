@@ -2,6 +2,7 @@ import "@supabase/functions-js/edge-runtime.d.ts";
 import { withSupabase } from "@supabase/server";
 import { summarizeInnovint, withIngestionLog } from "../_shared/ingestion-log.ts";
 import { currentVintage } from "../_shared/vintage.ts";
+import { isTransientDbError, withRetry } from "../_shared/retry.ts";
 
 // Daily InnoVint sync. Ports ingestion/innovint/{client,db,assets,capacity,
 // weights}.py's three Dagster assets (analyses_sync, vessels_sync,
@@ -74,9 +75,17 @@ async function sync(_req: Request, ctx: any): Promise<Response> {
       // (an UPDATE that erases a previously-correct value is exactly the
       // silent-not-loud failure shape docs/SECURITY.md warns about
       // repeatedly, not a safe no-op like a skipped upsert would be).
-      const { data: mapRows, error: mapErr } = await ctx.supabaseAdmin
-        .from("block_innovint_map")
-        .select("innovint_block_id, valid_from_vintage, valid_to_vintage, block_id");
+      // This is the run's first database call, so it is also where a brief
+      // platform hiccup lands (2026-11-03: "JWT issued at future"). Retried
+      // a couple of times for transient errors only (_shared/retry.ts);
+      // nothing has been written yet, so a retry is safe. Still fatal if it
+      // keeps failing.
+      const { data: mapRows, error: mapErr } = await withRetry(
+        async () => await ctx.supabaseAdmin
+          .from("block_innovint_map")
+          .select("innovint_block_id, valid_from_vintage, valid_to_vintage, block_id"),
+        (r) => isTransientDbError(r.error?.message),
+      );
       if (mapErr) throw new Error(`could not read block_innovint_map: ${mapErr.message}`);
       const blockMap = loadBlockMap(mapRows ?? []);
 
